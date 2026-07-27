@@ -1,0 +1,4 @@
+﻿Pool,SuccessRate,Cost,OptionType1,Value1,OptionType2,Value2
+Weapon,100,1000,Atk,2,,
+Armor,100,1000,Str,1,,
+Acc,70,500,AllStat,1,,

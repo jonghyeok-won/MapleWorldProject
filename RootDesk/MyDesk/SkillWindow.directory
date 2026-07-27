@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://8025b0a3b3c64908a79c7b76f2927485",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "0.1.0.0",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://8025b0a3b3c64908a79c7b76f2927485",
+      "name": "SkillWindow",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

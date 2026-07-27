@@ -1,0 +1,220 @@
+@Logic
+script StatWindow extends Logic
+
+    -- CHARACTER STAT window. Framing (open/close/front/ESC) is standardized through
+    -- UIManager; this script owns only the window's own content.
+    --
+    -- Layout follows the reference design: a single centered panel with an info block
+    -- (name / job / level / exp / attack / HP / MP), an ABILITY POINT block, and the four
+    -- allocatable stats shown as "total (base+bonus)". The reference's 하이퍼스탯 /
+    -- 자세히보기 buttons are intentionally not built.
+    --
+    -- All UUID defaults below are injected by the .ui builder (binding injection), never
+    -- drag-bound by hand.
+
+    property Entity statGroup = "0b1bdc7f-5844-4eed-9ee0-e1f5c02a476c"
+    property ButtonComponent btnClose = "d8e1184e-688d-4be1-a72a-e588129c026f"
+
+    property TextGUIRendererComponent textName = "c82d85d9-aae2-4973-ab09-e392b42f9f37"
+    property TextGUIRendererComponent textJob = "8f5e7686-fd91-40fc-be53-58dc0574a961"
+    property TextGUIRendererComponent textLevel = "761145bb-82de-4cfd-bb6e-d26372b81191"
+    property TextGUIRendererComponent textExp = "1b83c921-9da3-4045-9bfc-e7323cb83fe7"
+    property TextGUIRendererComponent textAtk = "06526f2d-982e-43d9-bfce-21bfe851e0e3"
+    property TextGUIRendererComponent textHp = "c6d9a8cc-7997-4ec1-8d71-e165f604b514"
+    property TextGUIRendererComponent textMp = "14a21645-c69d-4bb5-ba68-435a1d128449"
+
+    property TextGUIRendererComponent textAp = "5bad4dce-8322-4082-ae00-ac64a022a378"
+
+    property TextGUIRendererComponent textStr = "8a2423e2-3c65-4b52-80d9-75217bf40579"
+    property TextGUIRendererComponent textDex = "5016c93b-bb47-47a0-bf0c-d5b32f5c1011"
+    property TextGUIRendererComponent textInt = "0e105d7a-c680-43f1-aab0-edc7f76b6d4f"
+    property TextGUIRendererComponent textLuk = "68841153-fd8e-4066-b99b-0da670d8f3f1"
+
+    property ButtonComponent btnStrPlus = "a2b89a75-b4a8-41d6-8137-bad2cbefc93c"
+    property ButtonComponent btnDexPlus = "f3d6c7ec-c8a1-4fbd-97b1-e597a17a56a3"
+    property ButtonComponent btnIntPlus = "ad58b243-9e61-4a71-952d-40e8e92b40a2"
+    property ButtonComponent btnLukPlus = "843b548b-04f1-48ad-9f42-cb92b435900f"
+
+    -- Event subscriptions are owned by UIManager (Track/ReleaseAll under this window's id),
+    -- so this script keeps no handler tables and no disconnect loops of its own.
+    property boolean playerEventsConnected = false
+
+    -- HP/MP have no change event, so they are polled while the window is open. Cached so
+    -- the text is only rewritten when a value actually changes.
+    property number lastHp = -1
+    property number lastMaxHp = -1
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Register with UIManager, claim the S hotkey, and wire the stat-allocation buttons.
+        _UIManager:Register(_UIWindowId.Stat, self.statGroup, { onOpen = function() self:OnOpen() end })
+        _UIManager:BindCloseButton(_UIWindowId.Stat, self.btnClose.Entity)
+
+        -- The guard keeps the old behaviour: S does nothing until the player's job data has
+        -- synced, otherwise the window opens showing zeros.
+        _UIManager:BindToggleKey(_UIWindowId.Stat, KeyboardKey.S, function()
+            return _PlayerLookupLogic:IsJobReady(_UserService.LocalPlayer)
+        end)
+
+        self:BindPlusButton(self.btnStrPlus, _StatTypeEnum.Str)
+        self:BindPlusButton(self.btnDexPlus, _StatTypeEnum.Dex)
+        self:BindPlusButton(self.btnIntPlus, _StatTypeEnum.Int)
+        self:BindPlusButton(self.btnLukPlus, _StatTypeEnum.Luk)
+
+        log("[StatWindow] registered, S bound")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void BindPlusButton(ButtonComponent button, integer statType)
+        -- Wires one "+" button to spend an ability point on that stat.
+        if not isvalid(button) then return end
+        _UIManager:Track(_UIWindowId.Stat, button.Entity, ButtonClickEvent,
+            function() self:RequestAddPoint(statType) end)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnOpen()
+        -- Runs each time UIManager opens this window, before it is shown.
+        self:EnsurePlayerEventsConnected()
+        self.lastHp = -1
+        self.lastMaxHp = -1
+        self:Refresh()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RequestAddPoint(integer statType)
+        -- Server-authoritative spend; the resulting @Sync change comes back as
+        -- PlayerStatChangedEvent, which triggers Refresh.
+        local stat = _UserService.LocalPlayer.PlayerStat
+        if not isvalid(stat) then return end
+        stat:RequestAddAbilityPoint(statType)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void EnsurePlayerEventsConnected()
+        -- LocalPlayer may not exist yet at OnBeginPlay; connect lazily on first Open.
+        if self.playerEventsConnected then
+            return
+        end
+
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return end
+
+        for _, evtType in ipairs({ JobLevelChangedEvent, JobAccExpChangedEvent, PlayerStatChangedEvent,
+                                   InvenAttachNormalGearEvent, InvenDetachNormalGearEvent }) do
+            _UIManager:Track(_UIWindowId.Stat, player, evtType, function() self:Refresh() end)
+        end
+
+        self.playerEventsConnected = true
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnUpdate(number delta)
+        -- HP/MP poll. Only while the window is actually open.
+        if not isvalid(self.statGroup) or self.statGroup.Enable == false then
+            return
+        end
+        self:RefreshVitals()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Refresh()
+        -- Repaints every field from the player's current state.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return end
+
+        local jobCode = _PlayerLookupLogic:GetActiveJob(player)
+        if jobCode == _PlayerJobCodeEnum.None then return end
+
+        local playerJob = player.PlayerJob
+        if not isvalid(playerJob) then return end
+
+        local jobData = _JobDataLogic:GetData(jobCode)
+        if jobData == nil then return end
+
+        local pc = player.PlayerComponent
+        if isvalid(pc) then
+            self.textName.Text = pc.Nickname
+        end
+        self.textJob.Text = jobData.Name
+
+        local level = playerJob:GetJobLevel(jobCode)
+        self.textLevel.Text = tostring(level)
+
+        local accExp = playerJob.JobAccExps[jobCode] or 0
+        local curExp = _JobBasicStatDataLogic:GetCurrentExp(jobCode, accExp)
+        local maxExp = _JobBasicStatDataLogic:GetMaxExp(jobCode, level)
+        if maxExp ~= nil and maxExp > 0 then
+            self.textExp.Text = string.format("%d / %d", curExp, maxExp)
+        else
+            self.textExp.Text = "MAX"
+        end
+
+        self:RefreshStats(jobData)
+        self:RefreshVitals()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshStats(JobData jobData)
+        -- Attack power, ability points, and the four allocatable stats.
+        local stat = _UserService.LocalPlayer.PlayerStat
+        if not isvalid(stat) then return end
+
+        -- The job's data row decides whether this class hits with Atk or Matk, so a magic
+        -- job shows its own number without a code change here.
+        if jobData.AttackType == _AttackTypeEnum.Physical then
+            self.textAtk.Text = tostring(stat:GetAtk())
+        else
+            self.textAtk.Text = tostring(stat:GetMatk())
+        end
+
+        self.textAp.Text = tostring(stat.AbilityPoints)
+
+        self:SetStatText(self.textStr, stat, _StatTypeEnum.Str)
+        self:SetStatText(self.textDex, stat, _StatTypeEnum.Dex)
+        self:SetStatText(self.textInt, stat, _StatTypeEnum.Int)
+        self:SetStatText(self.textLuk, stat, _StatTypeEnum.Luk)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void SetStatText(TextGUIRendererComponent target, PlayerStat stat, integer statType)
+        -- "638 (4+634)" — total, then allocated base + equipment bonus.
+        if not isvalid(target) then return end
+
+        local total = stat:GetTotalStat(statType)
+        local base = stat:GetBaseStat(statType)
+        local bonus = total - base
+        target.Text = string.format("%d (%d+%d)", total, base, bonus)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshVitals()
+        -- HP from PlayerComponent; MP from PlayerStat, which owns the derived-MP formula
+        -- (the HUD reads the same method, so the two can no longer disagree).
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return end
+
+        local pc = player.PlayerComponent
+        if not isvalid(pc) then return end
+
+        if pc.Hp == self.lastHp and pc.MaxHp == self.lastMaxHp then
+            return
+        end
+        self.lastHp = pc.Hp
+        self.lastMaxHp = pc.MaxHp
+
+        self.textHp.Text = string.format("%d / %d", pc.Hp, pc.MaxHp)
+
+        local stat = player.PlayerStat
+        if not isvalid(stat) then return end
+        self.textMp.Text = string.format("%d / %d", stat:GetMp(), stat:GetMaxMp())
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        -- Close button, "+" buttons and player events were all Track()ed under this window's
+        -- id, so one call releases them.
+        _UIManager:ReleaseAll(_UIWindowId.Stat)
+    end
+
+end

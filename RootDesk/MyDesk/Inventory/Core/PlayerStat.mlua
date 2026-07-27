@@ -1,0 +1,229 @@
+@Component
+script PlayerStat extends Component
+
+    -- Allocated base points. Classic 4/4/4/4 starting spread.
+    @Sync property integer Str = 4
+    @Sync property integer Dex = 4
+    @Sync property integer Int = 4
+    @Sync property integer Luk = 4
+
+    @Sync property integer AbilityPoints = 0
+
+    property integer AbilityPointsPerLevel = 5
+
+    -- Deliberately small and level-independent: Atk/Matk should come almost entirely
+    -- from equipment (and later, enhancement), not from leveling up.
+    property integer BaseAtk = 5
+    property integer BaseMatk = 5
+
+    -- MP has no real resource system yet, so max MP is DERIVED from job level. These two
+    -- numbers plus GetMaxMp below are the SINGLE owner of that derivation - the HUD and the
+    -- stat window both read it from here instead of re-deriving `50 + level * 10` locally,
+    -- which is how the two copies previously drifted apart. When a real MP stat lands,
+    -- replace the body of GetMaxMp/GetMp and every display updates with no call-site change.
+    property integer BaseMp = 50
+    property integer MpPerLevel = 10
+
+    property string DataStorageKey = "PlayerStat"
+    property boolean IsSaveDB = false
+
+    -- Cached sum of every equipped item's options (GearStatStruct). Rebuilt lazily on the
+    -- first query after a gear change, because CalcDamage runs on every attack and the
+    -- number of option sources feeding it grows with each gear system added.
+    property any cachedEquipStat = nil
+    property boolean equipStatDirty = true
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            local dbTable = _HttpService:JSONDecode(storageData.Value)
+            self.Str = math.tointeger(dbTable["Str"]) or 4
+            self.Dex = math.tointeger(dbTable["Dex"]) or 4
+            self.Int = math.tointeger(dbTable["Int"]) or 4
+            self.Luk = math.tointeger(dbTable["Luk"]) or 4
+            self.AbilityPoints = math.tointeger(dbTable["AP"]) or 0
+        end
+
+        -- Str/Dex/Int/Luk/AbilityPoints are plain @Sync integers, so setting them here is
+        -- enough for the client to receive them automatically (see OnSyncProperty below).
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData)
+        if self.IsSaveDB == false then
+            return
+        end
+
+        local dbTable = {
+            Str = self.Str,
+            Dex = self.Dex,
+            Int = self.Int,
+            Luk = self.Luk,
+            AP = self.AbilityPoints,
+        }
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnSyncProperty(string name, any value)
+        -- Notifies StatWindow (and anything else) to refresh whenever an allocatable stat changes.
+        if name == "Str" or name == "Dex" or name == "Int" or name == "Luk" or name == "AbilityPoints" then
+            self.Entity:SendEvent(PlayerStatChangedEvent())
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleJobLevelChangedEvent(JobLevelChangedEvent event)
+        -- Grant AP for every level gained (handles multi-level jumps from a big EXP grant too).
+        local gained = event.CurLevel - event.PrevLevel
+        if gained <= 0 then
+            return
+        end
+        self.AbilityPoints += gained * self.AbilityPointsPerLevel
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("Server")
+    method void RequestAddAbilityPoint(integer statType)
+        self:AddAbilityPoint(statType)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean AddAbilityPoint(integer statType)
+        -- Server-authoritative point spend; rejects if the client is out of sync (AP already 0).
+        if self.AbilityPoints <= 0 then
+            return false
+        end
+
+        if statType == _StatTypeEnum.Str then
+            self.Str += 1
+        elseif statType == _StatTypeEnum.Dex then
+            self.Dex += 1
+        elseif statType == _StatTypeEnum.Int then
+            self.Int += 1
+        elseif statType == _StatTypeEnum.Luk then
+            self.Luk += 1
+        else
+            return false
+        end
+
+        self.AbilityPoints -= 1
+        self.IsSaveDB = true
+        return true
+    end
+
+    method integer GetBaseStat(integer statType)
+        if statType == _StatTypeEnum.Str then return self.Str
+        elseif statType == _StatTypeEnum.Dex then return self.Dex
+        elseif statType == _StatTypeEnum.Int then return self.Int
+        elseif statType == _StatTypeEnum.Luk then return self.Luk
+        end
+        return 0
+    end
+
+    @EventSender("Self")
+    handler HandlePlayerGearChangedEvent(PlayerGearChangedEvent event)
+        -- Equipment composition (or an equipped item's options) changed - drop the cache.
+        -- PlayerInventory sends this on both server and client, so both sides stay correct.
+        self:InvalidateEquipStat()
+    end
+
+    method void InvalidateEquipStat()
+        -- Marks the cached equipment total stale. Later gear systems (enhance / upgrade /
+        -- potential re-roll) can call this directly instead of sending the event.
+        self.equipStatDirty = true
+    end
+
+    method integer GetActiveJob()
+        -- The job whose equipment and stat curve this component acts on. Resolved from
+        -- PlayerJob rather than hardcoded, so adding a second job needs no change here.
+        return _PlayerLookupLogic:GetActiveJob(self.Entity)
+    end
+
+    method table GetEquippedItemStructList()
+        -- Equipment currently worn on the active job.
+        local inventory = self.Entity.PlayerInventory
+        if not isvalid(inventory) then return {} end
+
+        local jobCode = self:GetActiveJob()
+        if jobCode == _PlayerJobCodeEnum.None then return {} end
+
+        local itemList = inventory:GetAttachedGearItemStructList(jobCode)
+        if itemList == nil then return {} end
+
+        return itemList
+    end
+
+    method GearStatStruct GetEquipStat()
+        -- Cached sum of every equipped item's options. All gear systems join inside
+        -- GearStatCalcLogic, so this method does not change as they are added.
+        if self.equipStatDirty == false and self.cachedEquipStat ~= nil then
+            return self.cachedEquipStat
+        end
+
+        local equipStat = _GearStatCalcLogic:GetTotalEquipOptions(self:GetEquippedItemStructList())
+        self.cachedEquipStat = equipStat
+        self.equipStatDirty = false
+
+        log(string.format("[PlayerStat] equip stat rebuilt (server=%s) : %s",
+            tostring(self:IsServer()), equipStat:GetLogString()))
+
+        return equipStat
+    end
+
+    method integer GetEquipStatBonus(integer statType)
+        -- How much the equipment contributes on top of the allocated base stat.
+        -- Derived from the final value so percent options are reflected honestly.
+        return self:GetTotalStat(statType) - self:GetBaseStat(statType)
+    end
+
+    method integer GetTotalStat(integer statType)
+        -- StatTypeEnum values are numerically identical to their GearOptionTypeEnum
+        -- counterparts (Str=1..Luk=4), so statType is a valid option key as-is.
+        return math.floor(self:GetEquipStat():Resolve(statType, self:GetBaseStat(statType)))
+    end
+
+    method integer GetAtk()
+        -- Equipment (and later, enhancement) is the dominant Atk source by design.
+        return math.floor(self:GetEquipStat():Resolve(_GearOptionTypeEnum.Atk, self.BaseAtk))
+    end
+
+    method integer GetMatk()
+        return math.floor(self:GetEquipStat():Resolve(_GearOptionTypeEnum.Matk, self.BaseMatk))
+    end
+
+    method integer GetMaxMp()
+        -- Single owner of the derived max-MP value (see BaseMp/MpPerLevel above). Falls back
+        -- to BaseMp before the job data has synced, so callers never have to branch.
+        local jobCode = self:GetActiveJob()
+        if jobCode == _PlayerJobCodeEnum.None then return self.BaseMp end
+
+        local playerJob = self.Entity.PlayerJob
+        if not isvalid(playerJob) then return self.BaseMp end
+
+        return self.BaseMp + playerJob:GetJobLevel(jobCode) * self.MpPerLevel
+    end
+
+    method integer GetMp()
+        -- Current MP. Nothing consumes MP yet, so it always reads full; once skills start
+        -- spending it this becomes a real @Sync field and no display code has to change.
+        return self:GetMaxMp()
+    end
+
+    method integer CalcDamage()
+        -- Thin wrapper kept for callers that already hold a PlayerStat. The formula itself
+        -- lives in DamageCalcLogic so crit / defense / skill coefficients are added in one
+        -- place instead of once per AttackComponent.
+        return _DamageCalcLogic:CalcPlayerDamage(self.Entity, nil)
+    end
+
+end

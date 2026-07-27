@@ -1,0 +1,66 @@
+@Struct
+script SkillData
+
+    -- One row of SkillDataSet. Mirrors the ItemData / JobData authoring pattern so skills
+    -- finally have the same Data + DataLogic + CSV shape every other system already uses.
+
+    property integer Id = 0
+
+    property integer JobCode = 0
+
+    -- 0 = 0차 ... 4 = 4차. Matches the SkillWindow tab index.
+    property integer Tier = 0
+
+    -- 0-based position inside the tier. Matches the SkillWindow slot index.
+    property integer Slot = 0
+
+    property string Name = ""
+
+    property integer MaxLevel = 1
+
+    -- Damage % applied to the attack power (see DamageCalcLogic:ApplySkillCoefficient).
+    property integer Damage = 0
+
+    property number Cooldown = 0
+
+    property integer MpCost = 0
+
+    property string IconRUID = ""
+
+    property string Description = ""
+
+    method boolean Init(any dataRow)
+        -- Parses one CSV row. Returns false so the loader can skip a malformed row.
+        ---@type UserDataRow
+        local row = dataRow
+
+        self.Id = math.tointeger(tonumber(row:GetItem("Id"))) or 0
+        if self.Id == 0 then
+            log_warning("SkillDataSet row has no Id. Skipping.")
+            return false
+        end
+
+        self.JobCode = math.tointeger(tonumber(row:GetItem("JobCode"))) or 0
+        self.Tier = math.tointeger(tonumber(row:GetItem("Tier"))) or 0
+        self.Slot = math.tointeger(tonumber(row:GetItem("Slot"))) or 0
+
+        self.Name = row:GetItem("Name")
+        self.MaxLevel = math.tointeger(tonumber(row:GetItem("MaxLevel"))) or 1
+        self.Damage = math.tointeger(tonumber(row:GetItem("Damage"))) or 0
+        self.Cooldown = tonumber(row:GetItem("Cooldown")) or 0
+        self.MpCost = math.tointeger(tonumber(row:GetItem("MpCost"))) or 0
+        self.IconRUID = row:GetItem("IconRUID")
+        self.Description = row:GetItem("Description")
+
+        return true
+    end
+
+    method string GetLevelText(integer currentLevel)
+        -- "Lv. 3 / 10", or "Lv. - / 10" when the player has not learned it yet.
+        if currentLevel == nil or currentLevel <= 0 then
+            return string.format("Lv. - / %d", self.MaxLevel)
+        end
+        return string.format("Lv. %d / %d", currentLevel, self.MaxLevel)
+    end
+
+end

@@ -1,0 +1,186 @@
+@Logic
+script GearUpgradeLogic extends Logic
+
+    -- Server-authoritative gear upgrade (scroll application).
+    --
+    -- The roll, the cost and the attempt bookkeeping all happen on the server; the client
+    -- only sends a request and receives the result. Never move the roll client-side.
+
+    -- Meso resource type. The project uses the raw id 1 for meso (see DropPickupLogic);
+    -- there is no named enum for resource types yet.
+    property integer MesoResourceType = 1
+
+    -- Whether a failed attempt still burns one of the item's upgrade counts.
+    -- true matches MapleStory scroll behaviour. Listed as undecided in
+    -- Docs/GearSystem-Design.md §11 - flipping this is the whole change.
+    property boolean ConsumeCountOnFailure = true
+
+    @ExecSpace("Server")
+    method void RequestUpgradeGear(string guid)
+        -- Client entry point. senderUserId is assigned by the server and cannot be forged,
+        -- so a client can only ever upgrade its own item.
+        local user = _UserService:GetUserEntityByUserId(senderUserId)
+        if not isvalid(user) then
+            return
+        end
+
+        local errorCode = self:UpgradeGear(user, guid)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            _ErrorCodeEnum:ErrorLogInServer(senderUserId, errorCode, " GearUpgradeLogic")
+            self:SendUpgradeErrorToClient(errorCode, senderUserId)
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer UpgradeGear(Entity playerEntity, string guid)
+        -- Runs one upgrade attempt. Returns an ErrorCodeEnum value; Success means the
+        -- attempt was consumed, which is not the same as the upgrade having succeeded.
+        local inven = playerEntity.PlayerInventory
+        if not isvalid(inven) then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return _ErrorCodeEnum.Item_CannotFind
+        end
+
+        local gearData = itemStruct:GetGearData()
+        if gearData == nil then
+            return _ErrorCodeEnum.Item_InvalidCategory
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return _ErrorCodeEnum.Item_InvalidGearStruct
+        end
+
+        local pool = gearData:GetOptionPool()
+        local upgradeData = _GearUpgradeDataLogic:GetData(pool)
+        if upgradeData == nil then
+            return _ErrorCodeEnum.Item_InvalidData
+        end
+
+        local remain = gearStruct:GetUpgradeRemain(gearData)
+        if remain <= 0 then
+            return _ErrorCodeEnum.Item_LackCount
+        end
+
+        -- Charge before rolling. Consume is an atomic check-and-subtract, so this both
+        -- validates the balance and takes the meso in one step - a failed roll below still
+        -- costs the player, which is the intended scroll behaviour.
+        local resource = self:GetMesoResource(playerEntity)
+        if resource == nil then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        if upgradeData.Cost > 0 and not resource:Consume(upgradeData.Cost) then
+            return _ErrorCodeEnum.Item_LackCount
+        end
+
+        local roll = _UtilLogic:RandomIntegerRange(1, 100)
+        local isSuccess = roll <= upgradeData.SuccessRate
+
+        if isSuccess then
+            gearStruct.UpgradeApplied += 1
+            gearStruct.UpgradeRemain = remain - 1
+        elseif self.ConsumeCountOnFailure then
+            gearStruct.UpgradeRemain = remain - 1
+        else
+            -- Nothing was spent from the item itself; still write the resolved value back so
+            -- the -1 sentinel does not survive a first failed attempt.
+            gearStruct.UpgradeRemain = remain
+        end
+
+        inven.IsSaveDB = true
+
+        log(string.format("[GearUpgrade] guid=%s pool=%s roll=%d rate=%d success=%s applied=%d remain=%d",
+            guid, pool, roll, upgradeData.SuccessRate, tostring(isSuccess),
+            gearStruct.UpgradeApplied, gearStruct.UpgradeRemain))
+
+        -- The item's options changed, so any cached equipment total is stale. Harmless when
+        -- the item is not currently equipped.
+        inven:NotifyGearChanged(0)
+
+        self:SyncUpgradeResultToClient(guid, gearStruct.UpgradeApplied, gearStruct.UpgradeRemain,
+            isSuccess, playerEntity.PlayerComponent.UserId)
+
+        return _ErrorCodeEnum.Success
+    end
+
+    @ExecSpace("ServerOnly")
+    method ResourceBase GetMesoResource(Entity playerEntity)
+        -- The player's meso resource, or nil when the resource component is not ready.
+        local playerResource = playerEntity.PlayerResource
+        if not isvalid(playerResource) then
+            return nil
+        end
+
+        return playerResource:GetResource(self.MesoResourceType)
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer GetUpgradeRemainCount(Entity playerEntity, string guid)
+        -- Attempts left on an item. -1 when the item or its gear data cannot be resolved.
+        local inven = playerEntity.PlayerInventory
+        if not isvalid(inven) then
+            return -1
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return -1
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return -1
+        end
+
+        return gearStruct:GetUpgradeRemain(itemStruct:GetGearData())
+    end
+
+    @ExecSpace("Client")
+    method void SyncUpgradeResultToClient(string guid, integer upgradeApplied, integer upgradeRemain, boolean isSuccess)
+        -- Mirrors the server result onto the client's own copy of the item, then refreshes
+        -- the inventory UI and the cached stat total.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then
+            return
+        end
+
+        local inven = player.PlayerInventory
+        if not isvalid(inven) then
+            return
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return
+        end
+
+        gearStruct.UpgradeApplied = upgradeApplied
+        gearStruct.UpgradeRemain = upgradeRemain
+
+        local modifiedEvt = InvenItemModifiedEvent()
+        modifiedEvt.GUIDs = { guid }
+        player:SendEvent(modifiedEvt)
+
+        inven:NotifyGearChanged(0)
+    end
+
+    @ExecSpace("Client")
+    method void SendUpgradeErrorToClient(integer errorCode)
+        -- Surfaces a rejected request to the requesting player.
+        _ErrorCodeEnum:ShowErrorMsg(errorCode)
+    end
+
+end

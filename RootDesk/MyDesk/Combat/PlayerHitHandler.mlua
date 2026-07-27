@@ -1,0 +1,45 @@
+@Component
+script PlayerHitHandler extends Component
+
+    -- Hit reaction (sound + log) on top of the ENGINE's own automatic PlayerComponent.Hp
+    -- decrement. Confirmed by direct observation: the server log printed right after our own
+    -- `pc.Hp -= damage` always showed a value exactly `damage` HIGHER than what the client
+    -- ended up displaying (e.g. log said 995, screen settled on 990) - the engine applies its
+    -- own -5 to the SAME @Sync Hp on top of ours, so subtracting here doubled every hit.
+    @Sync property number ImmuneCooldown = 0.5
+
+    -- 맞을때: hurt SFX (impact + short grunt) played on this player's client.
+    property string HurtSound = "035e7f5232204672b234852914cc9d31"
+    property number SfxVolume = 1.0
+
+    @HideFromInspector property number NextHitTime = 0
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Preload so the first "got hit" sound doesn't trail the hit reaction while it loads.
+        if self.HurtSound ~= "" then
+            _SoundService:LoadSound(self.HurtSound)
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleHitEvent(HitEvent event)
+        -- Sound + log only, gated by a short i-frame so rapid ticks don't spam. HP itself is
+        -- already applied by the engine before this fires - do not subtract it again here.
+        if event.TotalDamage <= 0 then return end
+
+        local now = _UtilLogic.ElapsedSeconds
+        if now < self.NextHitTime then return end
+        self.NextHitTime = now + self.ImmuneCooldown
+
+        local pc = self.Entity.PlayerComponent
+        if not isvalid(pc) then return end
+
+        if self.HurtSound ~= "" then
+            _SoundService:PlaySound(self.HurtSound, self.SfxVolume, pc.UserId)
+        end
+        log("Player hit: -" .. tostring(event.TotalDamage) .. " Hp=" .. tostring(pc.Hp) .. "/" .. tostring(pc.MaxHp))
+    end
+
+end

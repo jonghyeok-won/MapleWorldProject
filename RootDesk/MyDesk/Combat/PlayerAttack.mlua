@@ -1,0 +1,66 @@
+@Component
+script PlayerAttack extends AttackComponent
+
+    -- Legacy flat fallback. NOT consulted any more: DamageCalcLogic owns the whole formula
+    -- including the missing-PlayerStat case (it returns 1). Kept only so an existing
+    -- DefaultPlayer.model value for it does not dangle; delete both together.
+    property number AttackDamage = 100
+
+    -- Swing SFX played on every attack input (sound/mob.img whoosh slash).
+    property string AttackSound = "16cffc2c75014589bb73e7898a87b007"
+    property number SfxVolume = 1.0
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandlePlayerActionEvent(PlayerActionEvent event)
+        -- Fires on every player action; only the native "Attack" action (Ctrl key) triggers a swing.
+        if event.ActionName ~= "Attack" then return end
+        self:NormalAttack()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Preload the clip so the first swing doesn't pay a fetch/decode cost that makes
+        -- it trail the (already-loaded) swing animation. Also wire the raw key trigger below.
+        if self.AttackSound ~= "" then
+            _SoundService:LoadSound(self.AttackSound)
+        end
+        _InputService:ConnectEvent(KeyDownEvent, self.OnAttackKeyDown)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnAttackKeyDown(KeyDownEvent event)
+        -- 공격할때: mirrors the official "skill sound on key press" pattern — react to the raw
+        -- key, not a round-tripped action event, so the sound starts the instant Ctrl is pressed.
+        if event.key ~= KeyboardKey.LeftControl and event.key ~= KeyboardKey.RightControl then return end
+        if self.AttackSound == "" then return end
+        _SoundService:PlaySound(self.AttackSound, self.SfxVolume)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void NormalAttack()
+        -- Frontal box swing in front of the player, facing-aware via LookDirectionX.
+        local controller = self.Entity.PlayerControllerComponent
+        local dir = 1
+        if isvalid(controller) and controller.LookDirectionX < 0 then dir = -1 end
+        local attackSize = Vector2(1.2, 1.2)
+        local attackOffset = Vector2(0.6 * dir, 0.5)
+        -- This project defines no custom Player/Monster collision groups (see Global/CollisionGroupSet.collisiongroupset),
+        -- so omit the group filter and rely on the default HitBox group shared by HitComponent.
+        self:Attack(attackSize, attackOffset, nil)
+        log("PlayerAttack: swing dir=" .. tostring(dir))
+    end
+
+    method integer CalcDamage(Entity attacker, Entity defender, string attackInfo)
+        -- The formula lives in DamageCalcLogic; this only supplies the attacker/defender.
+        -- No @ExecSpace: the parent AttackComponent declares none, and adding one here
+        -- raises LEA-3014 SignatureMismatch at play time.
+        --
+        -- There used to be a GetComponent("script.PlayerStat") nil-check here purely to
+        -- decide whether to fall back to AttackDamage - but CalcPlayerDamage does that exact
+        -- same lookup itself and already returns a safe value when the component is missing,
+        -- so this ran two component lookups on every single hit.
+        return _DamageCalcLogic:CalcPlayerDamage(self.Entity, defender)
+    end
+
+end

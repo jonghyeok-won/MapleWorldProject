@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://28918294a2e14ae1a2a5c318bcb06081",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "0.1.0.0",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://28918294a2e14ae1a2a5c318bcb06081",
+      "name": "Portal",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

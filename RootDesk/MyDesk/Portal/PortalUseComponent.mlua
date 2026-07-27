@@ -1,0 +1,52 @@
+@Component
+script PortalUseComponent extends Component
+
+    -- Reusable "walk in, press Up to enter" portal gate. Attach once to the player;
+    -- works with any number of PortalGate entities without per-portal player wiring.
+    @HideFromInspector property any NearbyPortal = nil
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleTriggerEnterEvent(TriggerEnterEvent event)
+        -- Remember the portal while standing inside its trigger area.
+        local other = event.TriggerBodyEntity
+        if not isvalid(other) then return end
+        local gate = other:GetComponent("script.PortalGate")
+        if isvalid(gate) then
+            self.NearbyPortal = other
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleTriggerLeaveEvent(TriggerLeaveEvent event)
+        -- Forget the portal once we step out of its trigger area.
+        if event.TriggerBodyEntity == self.NearbyPortal then
+            self.NearbyPortal = nil
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Only the local player should react to this client's own Up-arrow presses.
+        if self.Entity ~= _UserService.LocalPlayer then return end
+        _InputService:ConnectEvent(KeyDownEvent, self.OnUpKeyDown)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnUpKeyDown(KeyDownEvent event)
+        if event.key ~= KeyboardKey.UpArrow then return end
+        self:RequestUsePortal()
+    end
+
+    @ExecSpace("Server")
+    method void RequestUsePortal()
+        -- Server-authoritative: only teleports if this player is actually inside a portal's trigger.
+        if not isvalid(self.NearbyPortal) then return end
+        local gate = self.NearbyPortal:GetComponent("script.PortalGate")
+        if isvalid(gate) then
+            gate:TeleportPlayer(self.Entity)
+        end
+    end
+
+end

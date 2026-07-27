@@ -1,0 +1,33 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "codeblock://d0f3b20e-6ac0-4518-a035-3c42d9bb0acc",
+  "ContentType": "x-mod/codeblock",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "CoreVersion": {
+        "Major": 0,
+        "Minor": 2
+      },
+      "ScriptVersion": {
+        "Major": 1,
+        "Minor": 1
+      },
+      "Description": "",
+      "Id": "d0f3b20e-6ac0-4518-a035-3c42d9bb0acc",
+      "Language": 1,
+      "Name": "MonsterHpBarHost",
+      "Type": 1,
+      "Source": 0,
+      "Target": null
+    }
+  }
+}

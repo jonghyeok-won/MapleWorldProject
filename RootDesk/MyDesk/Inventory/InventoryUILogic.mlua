@@ -1,0 +1,90 @@
+@Logic
+script InventoryUILogic extends Logic
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		-- The inventory lives in ui/Inventory.ui as a normal authored UIGroup, exactly like
+		-- StatWindow / SkillWindow, so opening it is just a toggle.
+		--
+		-- It used to be spawned at runtime from UIInventory.model via SpawnByModelId. A
+		-- UIGroup created that way does NOT take part in UIGroup z-sorting: it rendered
+		-- behind every authored .ui group no matter what GroupOrder / GroupType it was given,
+		-- which is why the player HUD painted over the open inventory.
+		--
+		-- I and E share one guard: both are suppressed until this player's inventory has
+		-- finished its initial sync. The guard also nil-checks LocalPlayer, which the old
+		-- inline handler did not - it indexed LocalPlayer.PlayerInventory.InitSyncEnd
+		-- directly and would crash on a key press before the player existed.
+		local guard = function()
+			local player = _UserService.LocalPlayer
+			if not isvalid(player) then return false end
+			local inven = player.PlayerInventory
+			return isvalid(inven) and inven.InitSyncEnd
+		end
+
+		_UIManager:BindToggleKey(_UIWindowId.Inventory, KeyboardKey.I, guard)
+		_UIManager:BindToggleKey(_UIWindowId.Inventory, KeyboardKey.E, guard)
+
+		log("[InventoryUILogic] I/E bound to inventory toggle")
+	end
+
+	@ExecSpace("ServerOnly")
+	@EventSender("Service", "UserService")
+	handler HandleUserEnterEvent(UserEnterEvent event)
+		-- Unlocks the starting job for every player so Inventory/Equip/Stat windows have data
+		-- to show. Which job that is comes from JobDataSet (lowest Sort), not a literal.
+		local UserId = event.UserId
+		local user = _UserService:GetUserEntityByUserId(UserId)
+
+		if _DataLoadLogic:IsLoadSuccessAndWait(user) == false then
+			return
+		end
+
+		-- IsLoadSuccessAndWait only covers the shared CSV datasets. Granting the starter gear
+		-- goes through ItemFactoryLogic, which rejects with User_NotInitializedDB until THIS
+		-- player's inventory has finished loading from DataStorage. Without this second wait
+		-- the grant silently failed, and because UnlockJob commits the unlock first it could
+		-- never be retried - the player was left with an empty inventory forever.
+		if self:WaitForInventoryReady(user) == false then
+			return
+		end
+
+		local startingJob = _JobDataLogic:GetStartingJobCode()
+		if startingJob == _PlayerJobCodeEnum.None then
+			log_error("InventoryUILogic: JobDataSet has no rows - cannot grant a starting job")
+			return
+		end
+
+		if user.PlayerJob:IsJobLockedAll() then
+			user.PlayerJob:UnlockJob(startingJob)
+		else
+			-- Already-unlocked save: repair it if the original grant was lost to the bug above.
+			user.PlayerInventory:EnsureDefaultGear(user.PlayerJob:GetActiveJob())
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method boolean WaitForInventoryReady(Entity user)
+		-- Blocks until the player's inventory finished its initial DataStorage sync.
+		-- Returns false if the player left or the sync never completed within the timeout.
+		local waitedSeconds = 0
+		while waitedSeconds < 15 do
+			if not isvalid(user) then
+				return false
+			end
+
+			local inven = user.PlayerInventory
+			if isvalid(inven) and inven.InitSyncEnd then
+				return true
+			end
+
+			wait(0.2)
+			waitedSeconds += 0.2
+		end
+
+		log_error("InventoryUILogic: timed out waiting for PlayerInventory.InitSyncEnd")
+		return false
+	end
+
+end
+

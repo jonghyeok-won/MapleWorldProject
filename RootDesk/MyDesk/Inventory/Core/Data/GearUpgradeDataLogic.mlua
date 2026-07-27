@@ -1,0 +1,77 @@
+@Logic
+script GearUpgradeDataLogic extends DataSetLogic
+
+	-- Loads GearUpgradeDataSet, keyed by option pool ("Weapon" / "Armor" / "Acc").
+
+	property table TableData = {}
+
+	method boolean Load()
+		-- Mirrors ItemGearDataLogic:Load - registered in DataLoadLogic:LoadDataSet_2.
+		if self:IsInit() then
+			return true
+		end
+		self:Inner_Start()
+
+		local tableData = self.TableData
+		local dataSet = _DataService:GetTable("GearUpgradeDataSet")
+		if dataSet == nil then
+			log_error("GearUpgradeDataSet not found.")
+			return false
+		end
+
+		local optionColumnCount = self:CountOptionColumns(dataSet)
+		log(string.format("[GearUpgradeDataLogic] CSV declares %d option column pair(s)", optionColumnCount))
+
+		for i, row in ipairs(dataSet:GetAllRow()) do
+			local data = GearUpgradeData()
+			if data:Init(row, optionColumnCount) == false then
+				return false
+			end
+
+			local pool = data.Pool
+			if tableData[pool] ~= nil then
+				log_warning("GearUpgradeDataSet LoadData. Already pool exists. Pool : " .. tostring(pool))
+				return false
+			end
+
+			tableData[pool] = data
+			self:Inner_Wait()
+		end
+
+		self:Inner_End()
+		return true
+	end
+
+	method integer CountOptionColumns(any dataSet)
+		-- Counts how many OptionTypeN/ValueN column PAIRS the CSV header actually declares,
+		-- so the row parser stops before hitting a missing column.
+		--
+		-- Read the header list rather than probing with GetColumn: asking for a column that
+		-- does not exist RAISES [LEA-3011] NotFound, it does not return nil, so probing
+		-- spammed two errors into the runtime log on every load.
+		---@type UserDataSet
+		local ds = dataSet
+
+		local present = {}
+		for _, columnName in ipairs(ds.Columns:ToTable()) do
+			present[columnName] = true
+		end
+
+		local count = 0
+		while present[string.format("OptionType%d", count + 1)] and present[string.format("Value%d", count + 1)] do
+			count += 1
+		end
+
+		return count
+	end
+
+	method GearUpgradeData GetData(string pool)
+		-- nil when the pool has no upgrade row, meaning the gear is not upgradable.
+		if _Util:IsNilorEmptyString(pool) then
+			return nil
+		end
+
+		return self.TableData[pool]
+	end
+
+end

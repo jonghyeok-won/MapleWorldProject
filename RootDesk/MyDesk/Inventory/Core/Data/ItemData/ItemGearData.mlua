@@ -1,0 +1,123 @@
+@Struct
+script ItemGearData
+
+	property integer Id = 0
+
+	property string AvatarRUID = ""
+
+	property integer GearCategory = 0
+
+	property integer ReqLevel = 0
+
+	property integer ReqJob = 0
+
+	property integer DefaultGrade = nil
+
+	-- Flat stat bonuses granted while this gear is equipped. Atk/Matk should carry most
+	-- of a character's attack power growth — level-up itself grants very little.
+	property integer Str = 0
+
+	property integer Dex = 0
+
+	property integer Int = 0
+
+	property integer Luk = 0
+
+	property integer Atk = 0
+
+	property integer Matk = 0
+
+	-- Total number of upgrade attempts this gear allows. 0 = not upgradable.
+	property integer UpgradeCountMax = 0
+
+	-- Which upgrade / enhance / potential table this gear draws from ("Weapon"/"Armor"/"Acc").
+	-- Optional in the CSV - GetOptionPool falls back to the gear category when it is blank.
+	property string OptionPool = ""
+
+	method string GetOptionPool()
+		-- Resolves the option-table key, deriving it from GearCategory when unauthored so
+		-- existing rows need no OptionPool value.
+		if not _Util:IsNilorEmptyString(self.OptionPool) then
+			return self.OptionPool
+		end
+
+		if _GearCategoryEnum:IsWeapon(self.GearCategory) then
+			return "Weapon"
+		end
+
+		if _GearCategoryEnum:IsArmor(self.GearCategory) then
+			return "Armor"
+		end
+
+		if _GearCategoryEnum:IsAccessory(self.GearCategory) then
+			return "Acc"
+		end
+
+		return ""
+	end
+
+	method integer GetStat(integer statType)
+		if statType == _StatTypeEnum.Str then return self.Str
+		elseif statType == _StatTypeEnum.Dex then return self.Dex
+		elseif statType == _StatTypeEnum.Int then return self.Int
+		elseif statType == _StatTypeEnum.Luk then return self.Luk
+		end
+		return 0
+	end
+
+	method integer CanEquip(integer job, integer jobLevel)
+		local jobData = _JobDataLogic:GetData(job)
+		if jobData == nil then
+			return _ErrorCodeEnum.InvalidParam
+		end
+		
+		if self.ReqJob ~= 0 and self.ReqJob ~= job then
+			return _ErrorCodeEnum.Item_RequireJob
+		end
+		
+		if self.ReqLevel > jobLevel then
+			return _ErrorCodeEnum.Item_RequireLevel
+		end
+		
+		return _ErrorCodeEnum.Success
+	end
+
+	method boolean Init(any dataRow)
+		---@type UserDataRow
+		local row = dataRow
+		self.Id = math.tointeger(tonumber(row:GetItem("Id")))
+		
+		self.AvatarRUID = row:GetItem("AvatarRUID")
+		
+		self.GearCategory = _GearCategoryEnum:ToInt(row:GetItem('GearCategory'))
+		
+		self.ReqLevel = math.tointeger(tonumber(row:GetItem('ReqLevel')))
+		if self.ReqLevel == nil then
+			self.ReqLevel = 0
+		end
+		
+		self.ReqJob = math.tointeger(tonumber(row:GetItem('ReqJob')))
+		if self.ReqJob == nil then
+			self.ReqJob = 0
+		end
+		
+		self.DefaultGrade = _GearGradeEnum:StrToEnum(row:GetItem("DefaultGrade"))
+
+		self.Str = math.tointeger(tonumber(row:GetItem("Str"))) or 0
+		self.Dex = math.tointeger(tonumber(row:GetItem("Dex"))) or 0
+		self.Int = math.tointeger(tonumber(row:GetItem("Int"))) or 0
+		self.Luk = math.tointeger(tonumber(row:GetItem("Luk"))) or 0
+		self.Atk = math.tointeger(tonumber(row:GetItem("Atk"))) or 0
+		self.Matk = math.tointeger(tonumber(row:GetItem("Matk"))) or 0
+
+		self.UpgradeCountMax = math.tointeger(tonumber(row:GetItem("UpgradeCountMax"))) or 0
+
+		self.OptionPool = row:GetItem("OptionPool")
+		if self.OptionPool == nil then
+			self.OptionPool = ""
+		end
+
+		return true
+	end
+
+end

@@ -1,0 +1,16 @@
+@Component
+script PlayerInputConfig extends Component
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		-- Restrict default MSW controls: movement to arrow keys only, jump to Alt only.
+		local controller = self.Entity.PlayerControllerComponent
+
+		controller:RemoveActionKey(KeyboardKey.W)
+		controller:RemoveActionKey(KeyboardKey.A)
+		controller:RemoveActionKey(KeyboardKey.S)
+		controller:RemoveActionKey(KeyboardKey.D)
+		controller:RemoveActionKey(KeyboardKey.Space)
+	end
+
+end

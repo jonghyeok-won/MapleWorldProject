@@ -1,0 +1,128 @@
+@Component
+script BossPortalComponent extends Component
+
+    -- Gates a script.PortalGate behind a round boss. Attach to the SAME entity as
+    -- PortalGate. While locked, PortalGate.TeleportPlayer refuses to move the player
+    -- and the portal is tinted LockedColor. The boss Monster (IsBoss=true, LinkedPortal
+    -- pointing at this entity) calls NotifyBossDefeated() from its own Dead(); once every
+    -- linked boss has reported in, the portal unlocks and re-tints to UnlockedColor.
+
+    @Sync property boolean IsLocked = true
+
+    -- How many bosses must die before this portal unlocks. 1 for the common case;
+    -- raise it only when several bosses in the same round all link to this portal.
+    property integer BossesRemaining = 1
+
+    property Color LockedColor = Color(0.45, 0.45, 0.45, 1)
+    property Color UnlockedColor = Color(1, 1, 1, 1)
+
+    -- Optional companion portal (typically the boss-room entrance) that should become
+    -- permanently unusable the moment THIS portal unlocks - makes the encounter one-time
+    -- only. Leave empty when no entrance needs closing.
+    property EntityRef CloseOnUnlock = ""
+
+    -- Designer-assigned id (e.g. "BossMap01Round1") used purely as a DataStorage /
+    -- registry key so a player's clear of THIS gate survives logout/relogin. Leave empty
+    -- to opt this portal out of persistence (state resets every world session).
+    property string BossKey = ""
+
+    @ExecSpace("ServerOnly")
+    method void OnBeginPlay()
+        self:ApplyVisual()
+
+        if self.BossKey ~= "" then
+            _BossPortalRegistryLogic:RegisterPortal(self.BossKey, self.Entity)
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void NotifyBossDefeated(Entity killer)
+        if not self.IsLocked then return end
+
+        self.BossesRemaining = self.BossesRemaining - 1
+        if self.BossesRemaining > 0 then
+            log(string.format("[BossPortalComponent] %s: boss defeated, %d remaining",
+                self.Entity.Name, self.BossesRemaining))
+            return
+        end
+
+        self.IsLocked = false
+        self:ApplyVisual()
+        self:CloseCompanionPortal()
+        self:PersistClear(killer)
+        log(string.format("[BossPortalComponent] %s unlocked", self.Entity.Name))
+    end
+
+    @ExecSpace("ServerOnly")
+    method void PersistClear(Entity killer)
+        -- Records the clear on the killer's own save data so it survives relogin. No-op
+        -- when this gate has no BossKey (persistence opt-out) or no valid killer.
+        if self.BossKey == "" or not isvalid(killer) then return end
+
+        ---@type PlayerBossProgress
+        local progress = killer:GetComponent("script.PlayerBossProgress")
+        if isvalid(progress) then
+            progress:MarkDefeated(self.BossKey)
+        else
+            log_error("BossPortalComponent: killer on " .. self.Entity.Name .. " has no script.PlayerBossProgress")
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void ForceUnlockedState()
+        -- Replays an already-recorded clear (e.g. this player rejoining after previously
+        -- defeating this round's boss) - jumps straight to the fully unlocked end state
+        -- without requiring a fresh kill, and without re-writing save data.
+        if not self.IsLocked then return end
+
+        self.BossesRemaining = 0
+        self.IsLocked = false
+        self:ApplyVisual()
+        self:CloseCompanionPortal()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void CloseCompanionPortal()
+        -- Force-locks CloseOnUnlock (e.g. the boss-room entrance) so the fight cannot
+        -- be repeated. No-op when CloseOnUnlock is not set.
+        if self.CloseOnUnlock == nil or self.CloseOnUnlock.EntityId == "" then return end
+
+        local entrance = _EntityService:GetEntity(self.CloseOnUnlock.EntityId)
+        if not isvalid(entrance) then
+            log_error("BossPortalComponent: " .. self.Entity.Name .. "'s CloseOnUnlock did not resolve to a valid entity")
+            return
+        end
+
+        ---@type BossPortalComponent
+        local gate = entrance:GetComponent("script.BossPortalComponent")
+        if isvalid(gate) then
+            gate:ForceLock()
+        else
+            log_error("BossPortalComponent: CloseOnUnlock target on " .. self.Entity.Name .. " has no script.BossPortalComponent")
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void ForceLock()
+        -- Permanently closes this portal regardless of BossesRemaining (used for a
+        -- boss-room entrance after its boss is defeated). Further NotifyBossDefeated
+        -- calls on an already-force-locked portal have no route back to unlocked.
+        self.IsLocked = true
+        self:ApplyVisual()
+        log(string.format("[BossPortalComponent] %s force-locked (one-time entrance closed)", self.Entity.Name))
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean CanUse()
+        return not self.IsLocked
+    end
+
+    @ExecSpace("ServerOnly")
+    method void ApplyVisual()
+        local sprite = self.Entity.SpriteRendererComponent
+        if isvalid(sprite) then
+            sprite.Color = self.IsLocked and self.LockedColor or self.UnlockedColor
+        end
+    end
+
+end

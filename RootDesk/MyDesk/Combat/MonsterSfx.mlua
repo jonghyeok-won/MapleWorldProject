@@ -1,0 +1,41 @@
+@Component
+script MonsterSfx extends Component
+
+    -- Per-monster sound effects. Set HitSound/DeathSound RUIDs in each monster's .model.
+    @Sync property string HitSound = ""
+    @Sync property string DeathSound = ""
+    @Sync property number Volume = 1.0
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Preload both clips on every client that can see this monster, so the first hit/death
+        -- sound doesn't pay a fetch/decode cost that makes it trail the hit/death reaction.
+        if self.HitSound ~= "" then _SoundService:LoadSound(self.HitSound) end
+        if self.DeathSound ~= "" then _SoundService:LoadSound(self.DeathSound) end
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleHitEvent(HitEvent event)
+        -- 때릴때: plays when this monster is actually hit (only on a successful hit).
+        if self.HitSound == "" then return end
+        self:PlayToUser(self.HitSound, event.AttackerEntity)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void PlayDeath(Entity killer)
+        -- 적이 죽을때: called by the monster's death logic with the killer entity.
+        if self.DeathSound == "" then return end
+        self:PlayToUser(self.DeathSound, killer)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void PlayToUser(string soundId, Entity playerEntity)
+        -- SFX are ClientOnly; route to the involved player's client via targetUserId.
+        if not isvalid(playerEntity) then return end
+        local pc = playerEntity.PlayerComponent
+        if not isvalid(pc) then return end
+        _SoundService:PlaySound(soundId, self.Volume, pc.UserId)
+    end
+
+end

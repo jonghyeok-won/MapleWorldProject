@@ -1,0 +1,147 @@
+@Logic
+script DropPickupLogic extends Logic
+
+    -- Z-key ground pickup.
+    --
+    -- The client sends ONE request ("I pressed Z"); the server does the radius scan and the
+    -- granting. Previously the client scanned, then fired a separate RPC per drop in range -
+    -- ten drops on screen meant ten round trips - and the server never re-checked the
+    -- distance, so a client could request any drop id anywhere on the map. Both the traffic
+    -- and the authority hole are closed by doing the scan server-side.
+
+    property number PickupRadius = 2.0
+
+    -- 아이템을 먹을때: coin-clink SFX played on the picking player's client.
+    property string PickupSound = "f1dfd49d772e44e78eccd3dd2da4bf1e"
+    property number SfxVolume = 1.0
+
+    property any keyHandler = nil
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Listen for the Z key on the local client to trigger pickup.
+        self.keyHandler = _InputService:ConnectEvent(KeyDownEvent, self.OnKeyDown)
+        -- Preload so the coin sound doesn't lag the pickup the first time it plays.
+        if self.PickupSound ~= "" then
+            _SoundService:LoadSound(self.PickupSound)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        -- Release the input subscription at world session end.
+        if self.keyHandler ~= nil then
+            _InputService:DisconnectEvent(KeyDownEvent, self.keyHandler)
+            self.keyHandler = nil
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnKeyDown(KeyDownEvent event)
+        -- Only the Z key starts a pickup attempt. No client-side scanning - the server owns
+        -- "what is actually near me".
+        if event.key ~= KeyboardKey.Z then return end
+        self:RequestPickupNearby()
+    end
+
+    @ExecSpace("Server")
+    method void RequestPickupNearby()
+        -- Single request per key press. The server resolves the player from senderUserId
+        -- (client-supplied ids are never trusted), scans its own map, and grants everything
+        -- genuinely within PickupRadius.
+        local player = _UserService:GetUserEntityByUserId(senderUserId)
+        if not isvalid(player) then return end
+
+        local map = player.CurrentMap
+        if not isvalid(map) then return end
+
+        local drops = map:GetChildComponentsByTypeName("script.DropItem", true)
+        if drops == nil then return end
+
+        local playerPos = player.TransformComponent.WorldPosition
+        local radiusSq = self.PickupRadius * self.PickupRadius
+        local pickedCount = 0
+
+        for _, d in ipairs(drops) do
+            if isvalid(d) and isvalid(d.Entity) then
+                local dpos = d.Entity.TransformComponent.WorldPosition
+                local dx = dpos.x - playerPos.x
+                local dy = dpos.y - playerPos.y
+                if (dx * dx + dy * dy) <= radiusSq then
+                    if self:GrantDrop(player, senderUserId, d.Entity) then
+                        pickedCount += 1
+                    end
+                end
+            end
+        end
+
+        if pickedCount <= 0 then return end
+
+        -- One clink per key press, not one per drop.
+        if self.PickupSound ~= "" then
+            _SoundService:PlaySound(self.PickupSound, self.SfxVolume, senderUserId)
+        end
+        log(string.format("Pickup: %d drop(s) collected by %s", pickedCount, tostring(senderUserId)))
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantDrop(Entity player, string forUserId, Entity dropEntity)
+        -- Grants one drop's contents. Returns false (leaving the drop on the ground) when
+        -- nothing could be granted.
+        if not isvalid(dropEntity) then return false end
+
+        ---@type DropItem
+        local drop = dropEntity:GetComponent("script.DropItem")
+        if not isvalid(drop) then return false end
+
+        local grantedAnything = false
+
+        -- Meso is granted first and immediately zeroed on the drop. If the item half then
+        -- fails (full inventory) the drop survives carrying ONLY the item, so a retry cannot
+        -- pay out the same meso twice - the previous code left MesoAmount intact on the
+        -- surviving drop and duplicated it on every subsequent Z press.
+        if drop:HasMeso() then
+            local resource = player.PlayerResource
+            if isvalid(resource) then
+                resource:AddResource(_ResourceTypeEnum.Meso, drop.MesoAmount)
+                log(string.format("Pickup: meso=%s", tostring(drop.MesoAmount)))
+                drop.MesoAmount = 0
+                grantedAnything = true
+            end
+        end
+
+        if drop:HasItem() then
+            if not self:GrantItem(forUserId, drop.ItemId, drop.ItemCount) then
+                -- Inventory full / invalid item: keep the drop so the reward is not silently
+                -- destroyed. Any meso it carried has already been paid out and cleared.
+                return grantedAnything
+            end
+            log(string.format("Pickup: itemId=%s x%s", tostring(drop.ItemId), tostring(drop.ItemCount)))
+            grantedAnything = true
+        end
+
+        if not grantedAnything then return false end
+
+        dropEntity:Destroy()
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantItem(string forUserId, integer itemId, integer itemCount)
+        -- Adds one item stack to the picking player's inventory through the normal factory,
+        -- so capacity / stacking / expiry rules all still apply.
+        local createParam = ItemCreateParamStruct()
+        createParam:Set(itemId, itemCount, nil)
+
+        local resultStruct = ItemCreateResultStruct()
+        local errorCode = _ItemFactoryLogic:TryAddItem(forUserId, createParam, resultStruct)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            log_warning(string.format("Pickup: item grant failed. itemId=%s code=%s",
+                tostring(itemId), tostring(errorCode)))
+            return false
+        end
+
+        return true
+    end
+
+end

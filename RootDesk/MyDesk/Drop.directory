@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://21aa77a32ab545da8da5f29a4337fe30",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "0.1.0.0",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://21aa77a32ab545da8da5f29a4337fe30",
+      "name": "Drop",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

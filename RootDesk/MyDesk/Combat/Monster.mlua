@@ -1,0 +1,204 @@
+@Component
+script Monster extends Component
+
+    -- Generic monster HP / death / reward / respawn.
+    --
+    -- Every attackable enemy in the project uses THIS component. A new monster is a new
+    -- `.model` with different values here - never a new script. Replaces the former
+    -- per-monster `script.Snail` and `script.TrainingDummy`, which were byte-for-byte the
+    -- same hit->HP->die pipeline under two names.
+    --
+    -- Companion components (all optional, all generic):
+    --   script.MonsterAI            movement + sprite state
+    --   script.MonsterContactAttack contact damage
+    --   script.MonsterHpBarHost     overhead HP bar
+    --   script.MonsterSfx           hit / death sound
+
+    @Sync property number MaxHp = 100
+    @Sync property number Hp = 0
+    @Sync @HideFromInspector property boolean IsDead = false
+
+    -- Practice target mode: HP refills instead of dying, so the entity never despawns.
+    -- This is what the old TrainingDummy script did; it is now one bool on the model.
+    property boolean IsPracticeTarget = false
+
+    property boolean RespawnOn = true
+    property number RespawnDelay = 5
+    -- How long the corpse stays visible after death (long enough for the die clip to play).
+    property number CorpseDuration = 1.2
+
+    @Sync property integer ExpReward = 0
+    @Sync property integer MesoReward = 0
+    -- Optional item drop. 0 = this monster drops currency only.
+    @Sync property integer DropItemId = 0
+    @Sync property integer DropItemCount = 1
+    -- Percent chance (0-100) that DropItemId actually drops on death. Ignored when
+    -- DropItemId is 0. 100 = always (previous behavior, kept as the default).
+    @Sync property number DropItemChance = 100
+    property string DropModelId = "mesodrop"
+    -- Y offset of the loot drop above the corpse.
+    property number DropYOffset = 0.3
+
+    @HideFromInspector property Vector3 SpawnPos = Vector3(0, 0, 0)
+    @HideFromInspector property any LastAttacker = nil
+
+    -- Round-boss gating (optional). When IsBoss=true, dying notifies LinkedPortal's
+    -- script.BossPortalComponent so that portal unlocks. Leave LinkedPortal empty on
+    -- every normal monster - nothing below runs unless IsBoss is set on the .model.
+    property boolean IsBoss = false
+    -- EntityRef (not Entity): the gated portal usually lives on a different map
+    -- (e.g. a boss arena linking back to the portal it guards), and only EntityRef
+    -- survives independently of which map is currently active for the local player.
+    property EntityRef LinkedPortal = ""
+
+    @ExecSpace("ServerOnly")
+    method void OnBeginPlay()
+        -- Record the original spawn position so respawn returns here, not where it died.
+        self.Hp = self.MaxHp
+        self.SpawnPos = self.Entity.TransformComponent.WorldPosition
+        log(string.format("[Monster] %s spawned Hp=%s", self.Entity.Name, tostring(self.MaxHp)))
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleHitEvent(HitEvent event)
+        -- Subtract incoming damage; ignore hits while already dead. Track the killer for rewards.
+        if self.IsDead then return end
+
+        self.LastAttacker = event.AttackerEntity
+        self.Hp = self.Hp - event.TotalDamage
+        log(string.format("[Monster] %s hit: damage=%s Hp=%s/%s",
+            self.Entity.Name, tostring(event.TotalDamage), tostring(self.Hp), tostring(self.MaxHp)))
+
+        if self.Hp > 0 then return end
+
+        if self.IsPracticeTarget then
+            self.Hp = self.MaxHp
+            log(string.format("[Monster] %s practice target: HP reset to max", self.Entity.Name))
+            return
+        end
+
+        self:Dead()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void Dead()
+        -- Enter dead state: block further hits, grant rewards, hide the corpse, schedule respawn.
+        self.IsDead = true
+
+        local hit = self.Entity.HitComponent
+        if isvalid(hit) then hit.Enable = false end
+
+        -- Drive the state machine so DeadEvent fires and any future StateAnimation /
+        -- IsAttackTarget logic sees a real DEAD state instead of just a private flag.
+        local state = self.Entity.StateComponent
+        if isvalid(state) then state:ChangeState("DEAD") end
+
+        self:GrantRewards()
+
+        if self.IsBoss then
+            self:NotifyLinkedPortal()
+        end
+
+        ---@type MonsterSfx
+        local sfx = self.Entity:GetComponent("script.MonsterSfx")
+        if isvalid(sfx) then sfx:PlayDeath(self.LastAttacker) end
+
+        if self.RespawnOn then
+            -- Hide the corpse once the die clip has played, then bring it back.
+            _TimerService:SetTimerOnce(function()
+                if isvalid(self.Entity) then self.Entity:SetVisible(false) end
+            end, self.CorpseDuration)
+            _TimerService:SetTimerOnce(function() self:Respawn() end, self.RespawnDelay)
+            log(string.format("[Monster] %s died, respawn in %ss", self.Entity.Name, tostring(self.RespawnDelay)))
+        else
+            -- Destroy already removes it from view, so the separate SetVisible timer that
+            -- used to fire at the same CorpseDuration was redundant work.
+            _TimerService:SetTimerOnce(function()
+                if isvalid(self.Entity) then self.Entity:Destroy() end
+            end, self.CorpseDuration)
+            log(string.format("[Monster] %s died, no respawn - destroying", self.Entity.Name))
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void NotifyLinkedPortal()
+        -- Tells the boss-gated portal this round's boss is down. LinkedPortal is
+        -- injected per-instance (map placement override), never hardcoded here.
+        if self.LinkedPortal == nil or self.LinkedPortal.EntityId == "" then
+            log_error("Monster: " .. self.Entity.Name .. " has IsBoss=true but LinkedPortal is not set")
+            return
+        end
+
+        local portalEntity = _EntityService:GetEntity(self.LinkedPortal.EntityId)
+        if not isvalid(portalEntity) then
+            log_error("Monster: LinkedPortal on " .. self.Entity.Name .. " did not resolve to a valid entity")
+            return
+        end
+
+        ---@type BossPortalComponent
+        local gate = portalEntity:GetComponent("script.BossPortalComponent")
+        if isvalid(gate) then
+            gate:NotifyBossDefeated(self.LastAttacker)
+        else
+            log_error("Monster: LinkedPortal on " .. self.Entity.Name .. " has no script.BossPortalComponent")
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void GrantRewards()
+        -- EXP goes straight to the killer; meso and any item become a pickup at the corpse.
+        -- MaxHp/ExpReward/MesoReward/DropItemId/DropItemChance are this monster's DESIGN
+        -- base numbers (per .model, swap freely per monster type/level). The actual granted
+        -- amounts - meso variance, and the drop roll - are computed by RewardCalcLogic, the
+        -- single owner of that formula (and the seam for future acquisition-rate bonuses).
+        if self.ExpReward <= 0 and self.MesoReward <= 0 and self.DropItemId <= 0 then return end
+
+        local killer = self.LastAttacker
+        local expAmount = _RewardCalcLogic:CalcExpReward(self.ExpReward, killer)
+        local mesoAmount = _RewardCalcLogic:CalcMesoDrop(self.MesoReward, killer)
+
+        local dropItemId = 0
+        local dropItemCount = 0
+        if self.DropItemId > 0 and _RewardCalcLogic:RollItemDrop(self.DropItemChance, killer) then
+            dropItemId = self.DropItemId
+            dropItemCount = self.DropItemCount
+        end
+
+        local pos = self.Entity.TransformComponent.WorldPosition
+        local dropPos = Vector3(pos.x, pos.y + self.DropYOffset, pos.z)
+        _MonsterRewardLogic:GrantKillRewardWithItem(
+            killer, expAmount, mesoAmount,
+            dropItemId, dropItemCount,
+            dropPos, self.Entity.CurrentMap, self.DropModelId)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void Respawn()
+        -- Restore HP, teleport back to the original spawn, re-enable hits and visibility.
+        if not isvalid(self.Entity) then return end
+
+        local body = self.Entity.RigidbodyComponent
+        if isvalid(body) then
+            body:SetWorldPosition(Vector2(self.SpawnPos.x, self.SpawnPos.y))
+        else
+            -- Body-less monster (static target) - direct transform write is allowed.
+            self.Entity.TransformComponent.WorldPosition = self.SpawnPos
+        end
+
+        self.Hp = self.MaxHp
+        self.IsDead = false
+        self.LastAttacker = nil
+        self.Entity:SetVisible(true)
+
+        local hit = self.Entity.HitComponent
+        if isvalid(hit) then hit.Enable = true end
+
+        -- DEAD is a locked state: the only legal exit is IDLE.
+        local state = self.Entity.StateComponent
+        if isvalid(state) then state:ChangeState("IDLE") end
+
+        log(string.format("[Monster] %s respawned at spawn point", self.Entity.Name))
+    end
+
+end

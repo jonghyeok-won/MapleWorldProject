@@ -1,0 +1,197 @@
+@Component
+script PlayerSkill extends Component
+
+    -- Per-player skill progression: how many skill points are unspent, and what level each
+    -- skill has been raised to.
+    --
+    -- Skill points are granted purely from job level-ups (SkillPointsPerLevel each), the
+    -- same way PlayerStat grants ability points, so there is one authority for "you leveled".
+    --
+    -- Spending is server-authoritative: the client calls RequestLearnSkill, the server
+    -- validates against SkillDataSet (skill exists, points remain, below MaxLevel) and only
+    -- then mutates. SkillPoints is @Sync; the per-skill level table is a plain table, so it
+    -- is mirrored to the owning client through explicit RPCs (a table cannot be @Sync'd).
+
+    @Sync property integer SkillPoints = 0
+
+    property integer SkillPointsPerLevel = 5
+
+    -- skillId (integer) -> learned level (integer). Absent key means "not learned" (level 0).
+    property table SkillLevels = {}
+
+    property string DataStorageKey = "PlayerSkill"
+    property boolean IsSaveDB = false
+
+    @TargetUserSync
+    property boolean InitSyncEnd = false
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        -- Registers this component's DataStorage key with PlayerDBManager's batch load.
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        -- Restores skill points + learned levels, then mirrors them to the owning client.
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            local dbTable = _HttpService:JSONDecode(storageData.Value)
+            self.SkillPoints = math.tointeger(tonumber(dbTable["SP"])) or 0
+            self.SkillLevels = self:DeserializeSkillLevels(dbTable["Levels"])
+        end
+
+        local userId = self.Entity.PlayerComponent.UserId
+        self:SyncInitSkills(self:SerializeSkillLevels(), userId)
+        self.InitSyncEnd = true
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData)
+        -- Only writes when something actually changed.
+        if self.IsSaveDB == false then
+            return
+        end
+
+        local dbTable = {}
+        dbTable["SP"] = self.SkillPoints
+
+        local levelsStr = self:SerializeSkillLevels()
+        if not _Util:IsNilorEmptyString(levelsStr) then
+            dbTable["Levels"] = levelsStr
+        end
+
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+    end
+
+    method string SerializeSkillLevels()
+        -- JSON object keys must be strings, so integer skill ids are stringified.
+        local dbLevels = {}
+        for skillId, level in pairs(self.SkillLevels) do
+            if level > 0 then
+                dbLevels[tostring(skillId)] = level
+            end
+        end
+
+        if _Util:IsNilorEmptyTable(dbLevels) then
+            return nil
+        end
+
+        return _HttpService:JSONEncode(dbLevels)
+    end
+
+    method table DeserializeSkillLevels(string levelsStr)
+        -- Inverse of SerializeSkillLevels: string keys back to integer skill ids.
+        local levels = {}
+        if _Util:IsNilorEmptyString(levelsStr) then
+            return levels
+        end
+
+        local dbLevels = _HttpService:JSONDecode(levelsStr)
+        for skillIdStr, level in pairs(dbLevels) do
+            local skillId = math.tointeger(tonumber(skillIdStr))
+            if skillId ~= nil then
+                levels[skillId] = math.tointeger(tonumber(level)) or 0
+            end
+        end
+
+        return levels
+    end
+
+    @ExecSpace("Client")
+    method void SyncInitSkills(string levelsStr)
+        -- Client mirror of the whole level table after the DB load.
+        self.SkillLevels = self:DeserializeSkillLevels(levelsStr)
+
+        local evt = PlayerSkillChangedEvent()
+        evt.SkillId = 0
+        self.Entity:SendEvent(evt)
+    end
+
+    @ExecSpace("ServerOnly")
+    @EventSender("Self")
+    handler HandleJobLevelChangedEvent(JobLevelChangedEvent event)
+        -- Grant SP for every level gained (handles multi-level jumps from a big EXP grant).
+        local gained = event.CurLevel - event.PrevLevel
+        if gained <= 0 then
+            return
+        end
+
+        self.SkillPoints += gained * self.SkillPointsPerLevel
+        self.IsSaveDB = true
+        log(string.format("[PlayerSkill] +%d SP (level %d -> %d), now %d",
+            gained * self.SkillPointsPerLevel, event.PrevLevel, event.CurLevel, self.SkillPoints))
+    end
+
+    method integer GetSkillLevel(integer skillId)
+        -- 0 when the skill has never been learned.
+        local level = self.SkillLevels[skillId]
+        if level == nil then
+            return 0
+        end
+        return level
+    end
+
+    method boolean CanLearnSkill(integer skillId)
+        -- Shared validation so the client can grey out a button using the same rule the
+        -- server enforces.
+        if self.SkillPoints <= 0 then
+            return false
+        end
+
+        ---@type SkillData
+        local data = _SkillDataLogic:GetData(skillId)
+        if data == nil then
+            return false
+        end
+
+        return self:GetSkillLevel(skillId) < data.MaxLevel
+    end
+
+    @ExecSpace("Server")
+    method void RequestLearnSkill(integer skillId)
+        self:LearnSkill(skillId)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean LearnSkill(integer skillId)
+        -- Server-authoritative spend. Rejects an out-of-sync client silently rather than
+        -- trusting the request.
+        if not self:CanLearnSkill(skillId) then
+            return false
+        end
+
+        local nextLevel = self:GetSkillLevel(skillId) + 1
+        self.SkillLevels[skillId] = nextLevel
+        self.SkillPoints -= 1
+        self.IsSaveDB = true
+
+        self:SyncSkillLevel(skillId, nextLevel, self.Entity.PlayerComponent.UserId)
+        log(string.format("[PlayerSkill] learned skill %d -> Lv.%d (SP left %d)",
+            skillId, nextLevel, self.SkillPoints))
+        return true
+    end
+
+    @ExecSpace("Client")
+    method void SyncSkillLevel(integer skillId, integer level)
+        -- Client mirror of a single learn. SkillPoints itself arrives via @Sync.
+        self.SkillLevels[skillId] = level
+
+        local evt = PlayerSkillChangedEvent()
+        evt.SkillId = skillId
+        self.Entity:SendEvent(evt)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnSyncProperty(string name, any value)
+        -- SkillPoints changes (level-up grant, spend) should repaint the skill window.
+        if name == "SkillPoints" then
+            local evt = PlayerSkillChangedEvent()
+            evt.SkillId = 0
+            self.Entity:SendEvent(evt)
+        end
+    end
+
+end

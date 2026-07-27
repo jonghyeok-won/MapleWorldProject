@@ -1,0 +1,19 @@
+@Logic
+script UIWindowId extends Logic
+
+    -- Canonical ids for every UIManager-managed window.
+    --
+    -- These were raw string literals ("stat" / "skill" / "inventory") duplicated across the
+    -- window scripts and their openers. UIManager silently no-ops on an unknown id, so a
+    -- single typo produced a dead key with no error. Referencing the constant makes a typo
+    -- a nil access instead of a silent nothing.
+
+    property string Stat = "stat"
+
+    property string Skill = "skill"
+
+    property string Inventory = "inventory"
+
+    property string WorldMap = "worldmap"
+
+end

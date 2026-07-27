@@ -1,0 +1,57 @@
+@Logic
+script MonsterRewardLogic extends Logic
+
+    @ExecSpace("ServerOnly")
+    method void GrantKillRewardWithItem(Entity killer, integer expAmount, integer mesoAmount, integer itemId, integer itemCount, Vector3 dropPos, Entity map, string dropModelId)
+        -- The single monster-death reward entry point: EXP goes to the killer immediately,
+        -- while meso and any item become one pickup drop. Pass itemId = 0 for a currency-only
+        -- drop (this replaced a separate no-item overload that was just this call with 0, 0).
+        self:GrantExp(killer, expAmount)
+        self:SpawnDrop(mesoAmount, itemId, itemCount, dropPos, map, dropModelId)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void GrantExp(Entity killer, integer expAmount)
+        -- Immediate EXP to whoever landed the killing blow (HitEvent.AttackerEntity).
+        if not isvalid(killer) or expAmount <= 0 then return end
+
+        -- EXP goes to whichever job the killer is currently acting as.
+        local jobCode = _PlayerLookupLogic:GetActiveJob(killer)
+        if jobCode == _PlayerJobCodeEnum.None then
+            log_warning("MonsterReward: killer has no unlocked job - exp dropped")
+            return
+        end
+
+        local job = killer.PlayerJob
+        if not isvalid(job) then return end
+
+        job:AddExp(jobCode, expAmount)
+        log("MonsterReward: granted exp=" .. tostring(expAmount) .. " to job " .. tostring(jobCode))
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SpawnDrop(integer mesoAmount, integer itemId, integer itemCount, Vector3 dropPos, Entity map, string dropModelId)
+        -- Spawn a pickup that the player collects with Z. Carries meso, an item, or both.
+        local hasMeso = mesoAmount > 0
+        local hasItem = itemId > 0 and itemCount > 0
+        if (not hasMeso and not hasItem) or not isvalid(map) then return end
+
+        local drop = _SpawnService:SpawnByModelId(dropModelId, "Drop", dropPos, map)
+        if not isvalid(drop) then
+            log_error("MonsterReward: SpawnByModelId returned nil for " .. dropModelId)
+            return
+        end
+
+        ---@type DropItem
+        local dropComp = drop:GetComponent("script.DropItem")
+        if not isvalid(dropComp) then
+            log_error("MonsterReward: drop model has no script.DropItem - " .. dropModelId)
+            return
+        end
+
+        dropComp.MesoAmount = hasMeso and mesoAmount or 0
+        dropComp.ItemId = hasItem and itemId or 0
+        dropComp.ItemCount = hasItem and itemCount or 0
+    end
+
+end

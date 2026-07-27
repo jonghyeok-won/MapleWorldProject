@@ -1,0 +1,189 @@
+@Logic
+script GearOptionTypeEnum extends Logic
+
+    -- Every gear option source (base stat / upgrade / enhance / potential / set effect)
+    -- is expressed as a (OptionType, Value) pair. Adding a new option kind should be
+    -- "one entry here + one CSV row", never a schema change across every layer.
+    --
+    -- WARNING: these numbers are a permanent contract. Potential options are serialized
+    -- into DataStorage by their integer id, so renumbering an existing entry silently
+    -- rewrites every player's rolled options into something else. Add new entries in the
+    -- gaps; never reuse or reorder an existing number.
+    --
+    -- Str/Dex/Int/Luk (1~4) are deliberately identical to StatTypeEnum so that a
+    -- StatTypeEnum value can be passed straight into GearStatStruct lookups.
+
+    property table StringToEnumTable = {}
+
+    property table EnumToStringTable = {}
+
+    property table FlatToPctTable = {}
+
+    property table PctToFlatTable = {}
+
+    property table ExpandTable = {}
+
+    property integer None = 0
+
+    -- flat: added as an absolute amount
+    property integer Str = 1
+
+    property integer Dex = 2
+
+    property integer Int = 3
+
+    property integer Luk = 4
+
+    property integer Atk = 5
+
+    property integer Matk = 6
+
+    property integer MaxHp = 7
+
+    property integer MaxMp = 8
+
+    property integer Def = 9
+
+    property integer AllStat = 10
+
+    -- percent: value 10 means +10%
+    property integer StrPct = 21
+
+    property integer DexPct = 22
+
+    property integer IntPct = 23
+
+    property integer LukPct = 24
+
+    property integer AtkPct = 25
+
+    property integer MatkPct = 26
+
+    property integer MaxHpPct = 27
+
+    property integer MaxMpPct = 28
+
+    property integer AllStatPct = 30
+
+    -- special: reserved for later systems (critical, boss damage, ...)
+    property integer CritRate = 41
+
+    property integer CritDamage = 42
+
+    property integer BossDamage = 43
+
+    property integer IgnoreDef = 44
+
+    method void Init()
+        -- Builds the lookup tables. Called once from DataLoadLogic:InitOnBeginPlay.
+        local stringToEnumTable = {}
+        self.StringToEnumTable = stringToEnumTable
+        stringToEnumTable["Str"] = self.Str
+        stringToEnumTable["Dex"] = self.Dex
+        stringToEnumTable["Int"] = self.Int
+        stringToEnumTable["Luk"] = self.Luk
+        stringToEnumTable["Atk"] = self.Atk
+        stringToEnumTable["Matk"] = self.Matk
+        stringToEnumTable["MaxHp"] = self.MaxHp
+        stringToEnumTable["MaxMp"] = self.MaxMp
+        stringToEnumTable["Def"] = self.Def
+        stringToEnumTable["AllStat"] = self.AllStat
+        stringToEnumTable["StrPct"] = self.StrPct
+        stringToEnumTable["DexPct"] = self.DexPct
+        stringToEnumTable["IntPct"] = self.IntPct
+        stringToEnumTable["LukPct"] = self.LukPct
+        stringToEnumTable["AtkPct"] = self.AtkPct
+        stringToEnumTable["MatkPct"] = self.MatkPct
+        stringToEnumTable["MaxHpPct"] = self.MaxHpPct
+        stringToEnumTable["MaxMpPct"] = self.MaxMpPct
+        stringToEnumTable["AllStatPct"] = self.AllStatPct
+        stringToEnumTable["CritRate"] = self.CritRate
+        stringToEnumTable["CritDamage"] = self.CritDamage
+        stringToEnumTable["BossDamage"] = self.BossDamage
+        stringToEnumTable["IgnoreDef"] = self.IgnoreDef
+
+        local enumToStringTable = {}
+        self.EnumToStringTable = enumToStringTable
+        for str, enum in pairs(stringToEnumTable) do
+            enumToStringTable[enum] = str
+        end
+
+        -- flat <-> percent pairing. GearStatStruct stores percent values keyed by the
+        -- FLAT type, so every percent option needs a flat counterpart to resolve against.
+        local flatToPctTable = {}
+        self.FlatToPctTable = flatToPctTable
+        flatToPctTable[self.Str] = self.StrPct
+        flatToPctTable[self.Dex] = self.DexPct
+        flatToPctTable[self.Int] = self.IntPct
+        flatToPctTable[self.Luk] = self.LukPct
+        flatToPctTable[self.Atk] = self.AtkPct
+        flatToPctTable[self.Matk] = self.MatkPct
+        flatToPctTable[self.MaxHp] = self.MaxHpPct
+        flatToPctTable[self.MaxMp] = self.MaxMpPct
+        flatToPctTable[self.AllStat] = self.AllStatPct
+
+        local pctToFlatTable = {}
+        self.PctToFlatTable = pctToFlatTable
+        for flatType, pctType in pairs(flatToPctTable) do
+            pctToFlatTable[pctType] = flatType
+        end
+
+        -- Composite options are expanded at Add time so no consumer has to know about them.
+        local expandTable = {}
+        self.ExpandTable = expandTable
+        expandTable[self.AllStat] = { self.Str, self.Dex, self.Int, self.Luk }
+        expandTable[self.AllStatPct] = { self.StrPct, self.DexPct, self.IntPct, self.LukPct }
+    end
+
+    method integer ToInt(string typeStr)
+        -- CSV string -> enum. Unknown/empty resolves to None so a bad row is skipped, not fatal.
+        if typeStr == nil then
+            return self.None
+        end
+
+        local enum = self.StringToEnumTable[typeStr]
+        if enum == nil then
+            return self.None
+        end
+        return enum
+    end
+
+    method string EnumToStr(integer optionType)
+        -- Enum -> display string (tooltips, debug logs).
+        local str = self.EnumToStringTable[optionType]
+        if str == nil then
+            return "Unknown"
+        end
+        return str
+    end
+
+    method boolean IsPercent(integer optionType)
+        -- True when the value should be treated as a multiplier, not an absolute amount.
+        return self.PctToFlatTable[optionType] ~= nil
+    end
+
+    method integer ToFlat(integer optionType)
+        -- Normalizes any option type to its flat counterpart (StrPct -> Str). Flat types
+        -- and special options pass through unchanged.
+        local flatType = self.PctToFlatTable[optionType]
+        if flatType == nil then
+            return optionType
+        end
+        return flatType
+    end
+
+    method integer ToPct(integer flatType)
+        -- Flat type -> its percent counterpart, or None when the option has no percent form.
+        local pctType = self.FlatToPctTable[flatType]
+        if pctType == nil then
+            return self.None
+        end
+        return pctType
+    end
+
+    method table GetExpandList(integer optionType)
+        -- Returns the component option types of a composite option (AllStat), or nil.
+        return self.ExpandTable[optionType]
+    end
+
+end

@@ -1,0 +1,28 @@
+@Logic
+script WorldMap extends Logic
+
+    -- WORLD MAP window. Framing (open/close/front/ESC) AND the M hotkey are both
+    -- standardized through UIManager; this script owns nothing but its own bindings.
+    --
+    -- UUID defaults below are injected by the .ui builder (binding injection), never
+    -- drag-bound by hand.
+
+    property Entity worldMapGroup = "ddff7982-5990-4ec4-acd6-209dc95774c0"
+    property ButtonComponent btnClose = "a019a5a8-39f3-46f3-86e1-12dc7108e486"
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Registers with UIManager, wires the close button, and claims the M hotkey.
+        _UIManager:Register(_UIWindowId.WorldMap, self.worldMapGroup, nil)
+        _UIManager:BindCloseButton(_UIWindowId.WorldMap, self.btnClose.Entity)
+        _UIManager:BindToggleKey(_UIWindowId.WorldMap, KeyboardKey.M, nil)
+
+        log("[WorldMap] registered, M bound")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        _UIManager:ReleaseAll(_UIWindowId.WorldMap)
+    end
+
+end

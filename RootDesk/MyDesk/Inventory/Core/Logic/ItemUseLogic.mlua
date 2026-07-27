@@ -1,0 +1,118 @@
+@Logic
+script ItemUseLogic extends Logic
+
+    -- Owns what a Usable item actually DOES when consumed.
+    --
+    -- These handlers used to live inside ItemCategoryEnum:Init, which had two problems:
+    -- an enum is the wrong home for gameplay effects, and the call site passed only
+    -- `params` - the using player was never handed over, so no real effect (heal, buff,
+    -- teleport) could be written at all.
+    --
+    -- Handler signature: function(playerEntity, params) -> boolean
+    --   playerEntity : the Entity consuming the item (server-side)
+    --   params       : table<string> from ItemDataSet.UsableFunctionParams
+    --   return       : false to reject the use (the item is NOT consumed)
+    --
+    -- Adding a consumable = one entry in Init() + a row in ItemDataSet. No changes to
+    -- PlayerInventory.
+
+    property table Handlers = {}
+
+    method void Init()
+        -- Registers every usable-item handler. Called from DataLoadLogic:InitOnBeginPlay.
+        local handlers = {}
+        self.Handlers = handlers
+
+        handlers["Heal"] = function(playerEntity, params)
+            -- params[1] = flat HP restored.
+            local amount = math.tointeger(tonumber(params[1])) or 0
+            if amount <= 0 then return false end
+
+            local pc = playerEntity.PlayerComponent
+            if not isvalid(pc) then return false end
+            if pc.Hp <= 0 then return false end
+
+            pc.Hp = math.min(pc.MaxHp, pc.Hp + amount)
+            log(string.format("[ItemUse] Heal +%d -> Hp=%s/%s", amount, tostring(pc.Hp), tostring(pc.MaxHp)))
+            return true
+        end
+
+        handlers["HealPercent"] = function(playerEntity, params)
+            -- params[1] = percent of MaxHp restored.
+            local percent = tonumber(params[1]) or 0
+            if percent <= 0 then return false end
+
+            local pc = playerEntity.PlayerComponent
+            if not isvalid(pc) then return false end
+            if pc.Hp <= 0 then return false end
+
+            local amount = math.floor(pc.MaxHp * percent / 100)
+            pc.Hp = math.min(pc.MaxHp, pc.Hp + amount)
+            log(string.format("[ItemUse] HealPercent %s%% (+%d) -> Hp=%s", tostring(percent), amount, tostring(pc.Hp)))
+            return true
+        end
+
+        handlers["GainResource"] = function(playerEntity, params)
+            -- params[1] = resource type (see ResourceTypeEnum), params[2] = amount.
+            local resourceType = math.tointeger(tonumber(params[1])) or 0
+            local amount = math.tointeger(tonumber(params[2])) or 0
+            if resourceType <= 0 or amount <= 0 then return false end
+
+            local resource = playerEntity.PlayerResource
+            if not isvalid(resource) then return false end
+
+            resource:AddResource(resourceType, amount)
+            log(string.format("[ItemUse] GainResource type=%d amount=%d", resourceType, amount))
+            return true
+        end
+
+        handlers["GainExp"] = function(playerEntity, params)
+            -- params[1] = EXP granted to the player's active job.
+            local amount = math.tointeger(tonumber(params[1])) or 0
+            if amount <= 0 then return false end
+
+            local playerJob = playerEntity.PlayerJob
+            if not isvalid(playerJob) then return false end
+
+            local jobCode = playerJob:GetActiveJob()
+            if jobCode == _PlayerJobCodeEnum.None then return false end
+
+            playerJob:AddExp(jobCode, amount)
+            log(string.format("[ItemUse] GainExp +%d to job %s", amount, tostring(jobCode)))
+            return true
+        end
+
+        log(string.format("[ItemUseLogic] %d usable handlers registered", _Util:TableLen(handlers)))
+    end
+
+    method any GetHandler(string functionName)
+        -- nil when the item's UsableFunction column names no registered handler.
+        if _Util:IsNilorEmptyString(functionName) then
+            return nil
+        end
+        return self.Handlers[functionName]
+    end
+
+    method boolean HasHandler(string functionName)
+        -- Lets PlayerInventory reject the use BEFORE consuming the item.
+        return self:GetHandler(functionName) ~= nil
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean Use(Entity playerEntity, string functionName, table params)
+        -- Runs the handler for one consumed item. Server-authoritative.
+        if not isvalid(playerEntity) then
+            return false
+        end
+
+        -- NOTE: `handler` is a reserved word in mlua - never name a local that.
+        local useFunc = self:GetHandler(functionName)
+        if useFunc == nil then
+            log_error("[ItemUseLogic] no handler for '" .. tostring(functionName) .. "'")
+            return false
+        end
+
+        return useFunc(playerEntity, params or {})
+    end
+
+end

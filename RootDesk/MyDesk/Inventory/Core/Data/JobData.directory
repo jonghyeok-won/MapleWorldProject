@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://e264bf0efbe04a7ba84147863f9b0bd1",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "0.1.0.0",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://e264bf0efbe04a7ba84147863f9b0bd1",
+      "name": "JobData",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

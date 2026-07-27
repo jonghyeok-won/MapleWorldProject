@@ -1,0 +1,36 @@
+@Logic
+script WindowFocusManager extends Logic
+
+    -- ############################################################################
+    -- ##  DEAD CODE - DO NOT USE, DO NOT COPY THIS PATTERN.                     ##
+    -- ##                                                                        ##
+    -- ##  Nothing calls this script. It is kept only so an existing reference    ##
+    -- ##  does not dangle; treat it as deleted.                                 ##
+    -- ##                                                                        ##
+    -- ##  WHY IT IS WRONG: BringToFront below raises GroupOrder, and GroupOrder  ##
+    -- ##  does NOT decide runtime render order. The engine documents it as the   ##
+    -- ##  ordering used by the UIGroup *edit window* only - at runtime a group   ##
+    -- ##  with a lower GroupOrder still drew on top. This was diagnosed and      ##
+    -- ##  confirmed on 2026-07-27 while fixing "inventory renders behind the     ##
+    -- ##  HUD"; the GroupOrder assignment was effectively a no-op.               ##
+    -- ##                                                                        ##
+    -- ##  WHAT TO USE INSTEAD: UIManager (RootDesk/MyDesk/UI/UIManager.mlua).    ##
+    -- ##  Its BringToFront calls _UILogic:SetSiblingIndex, because what actually ##
+    -- ##  controls z-order is the sibling order under /ui - the later sibling    ##
+    -- ##  renders in front.                                                     ##
+    -- ############################################################################
+
+    property integer nextOrder = 20
+
+    @ExecSpace("ClientOnly")
+    method void BringToFront(UIGroupComponent group)
+        -- DEAD - see the banner above. GroupOrder is editor-only; this does not reorder
+        -- anything at runtime. Use _UIManager:BringToFront(windowId) instead.
+        if not isvalid(group) then
+            return
+        end
+        self.nextOrder = self.nextOrder + 1
+        group.GroupOrder = self.nextOrder
+    end
+end
+

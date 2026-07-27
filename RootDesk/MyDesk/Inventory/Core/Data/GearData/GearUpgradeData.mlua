@@ -1,0 +1,90 @@
+@Struct
+script GearUpgradeData
+
+	-- One row of GearUpgradeDataSet: what a single successful upgrade grants for one option
+	-- pool, plus its odds and cost.
+	--
+	-- LIMITATION (deliberate): ItemGearStruct stores only UpgradeApplied, a count. So every
+	-- upgrade on a given pool must grant the SAME options - the final bonus is
+	-- options x UpgradeApplied. Supporting several scroll types per pool would require
+	-- storing which scroll was used for each attempt on the item instance.
+
+	property string Pool = ""
+
+	property integer SuccessRate = 100
+
+	property integer Cost = 0
+
+	property table OptionTypes = {}
+
+	property table OptionValues = {}
+
+	-- Number of OptionTypeN/ValueN column PAIRS the CSV actually declares. UserDataRow:GetItem
+	-- raises [LEA-3011] for a column that does not exist (it does not return nil), so this
+	-- must match the header exactly.
+	--
+	-- It is no longer hand-maintained: GearUpgradeDataLogic counts the real header once per
+	-- load and passes the count into Init. Adding OptionType3/Value3 to the CSV is now a
+	-- one-place change. The default below is only the fallback when no count is supplied.
+	property integer MaxOptionColumns = 2
+
+	method boolean Init(any dataRow, integer optionColumnCount)
+		-- Parses one CSV row. Assigns fresh option tables so instances never share a default.
+		---@type UserDataRow
+		local row = dataRow
+
+		if optionColumnCount ~= nil and optionColumnCount >= 0 then
+			self.MaxOptionColumns = optionColumnCount
+		end
+
+		self.Pool = row:GetItem("Pool")
+		if _Util:IsNilorEmptyString(self.Pool) then
+			log_warning("GearUpgradeDataSet row has no Pool. Skipping.")
+			return false
+		end
+
+		self.SuccessRate = math.tointeger(tonumber(row:GetItem("SuccessRate"))) or 100
+		self.Cost = math.tointeger(tonumber(row:GetItem("Cost"))) or 0
+
+		local optionTypes = {}
+		local optionValues = {}
+		self.OptionTypes = optionTypes
+		self.OptionValues = optionValues
+
+		for i = 1, self.MaxOptionColumns do
+			local typeStr = row:GetItem(string.format("OptionType%d", i))
+			if _Util:IsNilorEmptyString(typeStr) then
+				continue
+			end
+
+			local optionType = _GearOptionTypeEnum:ToInt(typeStr)
+			if optionType == _GearOptionTypeEnum.None then
+				log_warning(string.format("GearUpgradeDataSet unknown OptionType '%s' in pool '%s'.",
+					tostring(typeStr), self.Pool))
+				continue
+			end
+
+			local value = tonumber(row:GetItem(string.format("Value%d", i))) or 0
+			if value == 0 then
+				continue
+			end
+
+			table.insert(optionTypes, optionType)
+			table.insert(optionValues, value)
+		end
+
+		return true
+	end
+
+	method void AccumulateOptions(GearStatStruct outStat, integer times)
+		-- Adds this pool's per-upgrade options, multiplied by how many upgrades succeeded.
+		if times <= 0 then
+			return
+		end
+
+		for i, optionType in ipairs(self.OptionTypes) do
+			outStat:AddOption(optionType, self.OptionValues[i] * times)
+		end
+	end
+
+end

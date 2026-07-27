@@ -1,0 +1,99 @@
+@Struct
+script ItemGearStruct
+
+	property boolean IsAttached = false
+
+	property integer Grade = 0
+
+	-- Star-force style enhancement level. Phase 4 fills this in; the field exists now so the
+	-- 'G' serialization layout is final and no save written in between needs migrating.
+	property integer EnhanceLevel = 0
+
+	-- Number of upgrade attempts that succeeded on this item instance.
+	property integer UpgradeApplied = 0
+
+	-- Attempts left. -1 means "never touched" and resolves to the master row's
+	-- UpgradeCountMax - see GetUpgradeRemain. Items saved before this field existed
+	-- deserialize to -1, so they must NOT be read as "0 attempts left".
+	property integer UpgradeRemain = -1
+
+	method void CopyFrom(ItemGearStruct other)
+		self.IsAttached = other.IsAttached
+		self.Grade = other.Grade
+		self.EnhanceLevel = other.EnhanceLevel
+		self.UpgradeApplied = other.UpgradeApplied
+		self.UpgradeRemain = other.UpgradeRemain
+	end
+
+	method ItemGearStruct Clone()
+		local cloneStruct = ItemGearStruct()
+		cloneStruct:CopyFrom(self)
+
+		return cloneStruct
+	end
+
+	method integer GetUpgradeRemain(ItemGearData gearData)
+		-- Remaining upgrade attempts, resolving the -1 "never touched" sentinel against the
+		-- item's master row.
+		if self.UpgradeRemain >= 0 then
+			return self.UpgradeRemain
+		end
+
+		if gearData == nil then
+			return 0
+		end
+
+		return gearData.UpgradeCountMax
+	end
+
+	method boolean Deserialize(table dbItem)
+		--[[
+			'G' layout : "Grade,EnhanceLevel,UpgradeApplied,UpgradeRemain"
+
+			Saves written before the extra fields existed hold only "Grade". Every field past
+			index 1 falls back to its default here, so old saves load unchanged and need no
+			migration pass.
+		]]
+
+		local hasDeserializedData = false
+
+		local gradeStr = dbItem['G']
+		if not _Util:IsNilorEmptyString(gradeStr) then
+			local strs = _UtilLogic:Split(gradeStr, ',')
+
+			self.Grade = math.tointeger(tonumber(strs[1])) or 0
+			self.EnhanceLevel = math.tointeger(tonumber(strs[2])) or 0
+			self.UpgradeApplied = math.tointeger(tonumber(strs[3])) or 0
+
+			local remain = math.tointeger(tonumber(strs[4]))
+			if remain == nil then
+				remain = -1
+			end
+			self.UpgradeRemain = remain
+
+			hasDeserializedData = true
+		end
+
+		return hasDeserializedData
+	end
+
+	method boolean Serialize(table dbItem)
+		-- Keep writing the short "Grade" form while the newer fields are untouched, so an
+		-- item nobody upgraded costs exactly the same bytes it did before. DataStorage is
+		-- credit-billed and the whole inventory is one JSON blob.
+		if self.EnhanceLevel ~= 0 or self.UpgradeApplied ~= 0 or self.UpgradeRemain ~= -1 then
+			local strs = {}
+			table.insert(strs, tostring(self.Grade))
+			table.insert(strs, tostring(self.EnhanceLevel))
+			table.insert(strs, tostring(self.UpgradeApplied))
+			table.insert(strs, tostring(self.UpgradeRemain))
+
+			dbItem['G'] = table.concat(strs, ',')
+		elseif self.Grade ~= 0 then
+			dbItem['G'] = tostring(self.Grade)
+		end
+
+		return true
+	end
+
+end

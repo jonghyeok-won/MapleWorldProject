@@ -1,0 +1,35 @@
+@Logic
+script ResourceTypeEnum extends Logic
+
+    -- Names for the resource type ids used across ResourceDataSet, drops, shops and HUD.
+    --
+    -- These were previously bare literals at every call site (`AddResource(1, ...)`,
+    -- `if event.Type == 2`), which made "which currency is 1?" unanswerable without
+    -- opening the CSV. The ids must stay in sync with ResourceDataSet's Type column.
+
+    property integer None = 0
+
+    property integer Meso = 1
+
+    property integer Dia = 2
+
+    property table EnumToUIString = {}
+
+    method void Init()
+        -- Builds the display-name lookup. Called from DataLoadLogic:InitOnBeginPlay.
+        local enumToUIString = {}
+        self.EnumToUIString = enumToUIString
+        enumToUIString[self.Meso] = "Meso"
+        enumToUIString[self.Dia] = "Dia"
+    end
+
+    method string ToUIString(integer enumValue)
+        -- Display name for a resource type, or "None" for an unregistered id.
+        local str = self.EnumToUIString[enumValue]
+        if str == nil then
+            return "None"
+        end
+        return str
+    end
+
+end

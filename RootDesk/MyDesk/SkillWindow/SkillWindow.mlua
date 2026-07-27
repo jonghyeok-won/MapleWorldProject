@@ -1,0 +1,304 @@
+@Logic
+script SkillWindow extends Logic
+
+    -- SKILL INVENTORY window. Framing (open/close/front/ESC) is standardized through
+    -- UIManager; this script owns only the window's own content.
+    --
+    -- Layout follows the reference design: a 0차~4차 tab strip, a tier banner, and a list of
+    -- skill rows (icon / name / level / learn button). Everything shown comes from
+    -- SkillDataSet via SkillDataLogic plus the player's own PlayerSkill component - there is
+    -- no hardcoded skill text in this file.
+    --
+    -- Rows are a fixed pool of ROW_COUNT entities repopulated per tab rather than spawned
+    -- per skill, so switching tabs never allocates. Each row's Icon / Name / Level / BtnLearn
+    -- children are looked up by name once, which keeps the binding list small.
+
+    property integer ROW_COUNT = 10
+
+    property Entity skillGroup = "1a024c8e-9b72-4bc9-8f1e-afb8bafb7b5e"
+    property ButtonComponent btnClose = "ac3553bb-0cf2-4a45-ac5a-a6cbd3b3db3e"
+
+    property ButtonComponent tabBtn0 = "0e3a6d16-5b2b-46b4-8283-447c9f0bcf2b"
+    property ButtonComponent tabBtn1 = "6704f5d0-30c5-44c4-9d23-2602e4296f61"
+    property ButtonComponent tabBtn2 = "c862de56-f594-4fa6-9338-36147e2a049c"
+    property ButtonComponent tabBtn3 = "8a3229bf-b1cd-4b65-852a-a9bd2a168290"
+    property ButtonComponent tabBtn4 = "20887f5d-9f41-4bbd-a683-a64d13470ffb"
+
+    property ButtonComponent rowBtn0 = "256805de-bb5a-4fb4-bd36-23ec6497115b"
+    property ButtonComponent rowBtn1 = "6ab9f6e4-d2d8-427e-a95f-bc9b2fb000a6"
+    property ButtonComponent rowBtn2 = "97e6e96f-8021-4d27-bbb8-c19b6ea964fb"
+    property ButtonComponent rowBtn3 = "194904a2-dca4-44cd-b109-292cb5c83556"
+    property ButtonComponent rowBtn4 = "68a3987f-1799-4660-91d1-ea2b54a43015"
+    property ButtonComponent rowBtn5 = "8a505235-3454-42df-bb82-3f5d0f43ab26"
+    property ButtonComponent rowBtn6 = "e129bd29-495a-4a7f-9c1b-da443a815266"
+    property ButtonComponent rowBtn7 = "1de616a7-1d56-4704-a5a0-5b31aa864436"
+    property ButtonComponent rowBtn8 = "3ce73362-d4cf-4dcf-9daa-1f8c809240d0"
+    property ButtonComponent rowBtn9 = "b6a018e8-afe0-4f99-b2b5-ad8cd31573a0"
+
+    property TextGUIRendererComponent bannerText = "319587d5-722f-4245-aea7-032fdd14a4cf"
+    property TextGUIRendererComponent descName = "1c24ad6b-12c3-4d56-970b-273abdc9b718"
+    property TextGUIRendererComponent descText = "73caa01a-dedb-472f-a4a4-116c5f845dac"
+    property TextGUIRendererComponent textSkillPoint = "47c06097-43eb-44bb-b5e7-28e63ca757ea"
+
+    property integer activeTab = 0
+    property integer activeSlot = 0
+
+    property any tabButtons = nil
+    property any rowButtons = nil
+    property any rowIcons = nil
+    property any rowNames = nil
+    property any rowLevels = nil
+    property any rowLearnButtons = nil
+
+    -- Event subscriptions are owned by UIManager (Track/ReleaseAll under this window's id),
+    -- so this script keeps none of the four parallel handler tables it used to carry.
+    property boolean playerEventConnected = false
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Collect the tab/row pools once, cache each row's children, and wire every click.
+        self.tabButtons = { self.tabBtn0, self.tabBtn1, self.tabBtn2, self.tabBtn3, self.tabBtn4 }
+        self.rowButtons = {
+            self.rowBtn0, self.rowBtn1, self.rowBtn2, self.rowBtn3, self.rowBtn4,
+            self.rowBtn5, self.rowBtn6, self.rowBtn7, self.rowBtn8, self.rowBtn9,
+        }
+        self.rowIcons = {}
+        self.rowNames = {}
+        self.rowLevels = {}
+        self.rowLearnButtons = {}
+
+        _UIManager:Register(_UIWindowId.Skill, self.skillGroup, { onOpen = function() self:OnOpen() end })
+        _UIManager:BindCloseButton(_UIWindowId.Skill, self.btnClose.Entity)
+        _UIManager:BindToggleKey(_UIWindowId.Skill, KeyboardKey.K, nil)
+
+        for i, btn in ipairs(self.tabButtons) do
+            local tierIndex = i - 1
+            _UIManager:Track(_UIWindowId.Skill, btn.Entity, ButtonClickEvent,
+                function() self:SelectTab(tierIndex) end)
+        end
+
+        for i, btn in ipairs(self.rowButtons) do
+            local slotIndex = i - 1
+            local rowEntity = btn.Entity
+
+            local iconChild = rowEntity:GetChildByName("Icon")
+            local nameChild = rowEntity:GetChildByName("Name")
+            local levelChild = rowEntity:GetChildByName("Level")
+            local learnChild = rowEntity:GetChildByName("BtnLearn")
+
+            self.rowIcons[i] = isvalid(iconChild) and iconChild.SpriteGUIRendererComponent or nil
+            self.rowNames[i] = isvalid(nameChild) and nameChild.TextGUIRendererComponent or nil
+            self.rowLevels[i] = isvalid(levelChild) and levelChild.TextGUIRendererComponent or nil
+            self.rowLearnButtons[i] = isvalid(learnChild) and learnChild or nil
+
+            _UIManager:Track(_UIWindowId.Skill, rowEntity, ButtonClickEvent,
+                function() self:SelectSlot(slotIndex) end)
+
+            if isvalid(learnChild) then
+                _UIManager:Track(_UIWindowId.Skill, learnChild, ButtonClickEvent,
+                    function() self:LearnSlot(slotIndex) end)
+            end
+        end
+
+        self:SelectTab(0)
+        log("[SkillWindow] registered, K bound")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnOpen()
+        -- Runs each time UIManager opens this window, so the list reflects current progress.
+        self:EnsurePlayerEventConnected()
+        self:SelectTab(self.activeTab)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void EnsurePlayerEventConnected()
+        -- LocalPlayer may not exist yet at OnBeginPlay; connect lazily on first Open.
+        if self.playerEventConnected then
+            return
+        end
+
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return end
+
+        _UIManager:Track(_UIWindowId.Skill, player, PlayerSkillChangedEvent, function() self:Refresh() end)
+        self.playerEventConnected = true
+    end
+
+    @ExecSpace("ClientOnly")
+    method integer GetJobCode()
+        -- The job whose skill tree is shown; follows the player's active job.
+        return _PlayerLookupLogic:GetActiveJob(_UserService.LocalPlayer)
+    end
+
+    @ExecSpace("ClientOnly")
+    method any GetPlayerSkill()
+        -- The local player's skill progression component, or nil before it exists.
+        -- Typed `any`: a user @Component type is not accepted as an mlua return/parameter
+        -- type (LEA-1118 / LEA-4002), so the concrete type stays untyped here.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return nil end
+        return player.PlayerSkill
+    end
+
+    @ExecSpace("ClientOnly")
+    method void SelectTab(integer tierIndex)
+        -- Switches the active tier tab, repaints the tab strip, and refills the row list.
+        self.activeTab = tierIndex
+        self.activeSlot = 0
+
+        for i, btn in ipairs(self.tabButtons) do
+            local isActive = (i - 1) == tierIndex
+            local sprite = btn.Entity.SpriteGUIRendererComponent
+            if isvalid(sprite) then
+                sprite.Color = isActive and Color(0.161, 0.639, 0.784, 1) or Color(0.847, 0.867, 0.902, 1)
+            end
+            local label = btn.Entity.TextGUIRendererComponent
+            if isvalid(label) then
+                label.FontColor = isActive and Color(1, 1, 1, 1) or Color(0.294, 0.353, 0.439, 1)
+            end
+        end
+
+        self.bannerText.Text = string.format("%d차 스킬", tierIndex)
+
+        self:Refresh()
+        self:SelectSlot(0)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Refresh()
+        -- Repaints the visible rows and the skill-point counter.
+        self:RefreshRows()
+        self:RefreshSkillPoint()
+        self:RefreshDescription()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshRows()
+        -- Fills each row from SkillDataSet + the player's learned levels. Rows with no
+        -- authored skill are hidden rather than showing placeholder text.
+        local jobCode = self:GetJobCode()
+        local playerSkill = self:GetPlayerSkill()
+
+        for i = 1, self.ROW_COUNT do
+            local btn = self.rowButtons[i]
+            if isvalid(btn) then
+                local slotIndex = i - 1
+                ---@type SkillData
+                local data = _SkillDataLogic:GetSkill(jobCode, self.activeTab, slotIndex)
+
+                if data == nil then
+                    btn.Entity.Enable = false
+                else
+                    btn.Entity.Enable = true
+
+                    local level = 0
+                    if isvalid(playerSkill) then
+                        level = playerSkill:GetSkillLevel(data.Id)
+                    end
+
+                    if self.rowNames[i] ~= nil then
+                        self.rowNames[i].Text = data.Name
+                    end
+                    if self.rowLevels[i] ~= nil then
+                        self.rowLevels[i].Text = data:GetLevelText(level)
+                    end
+                    if self.rowIcons[i] ~= nil and data.IconRUID ~= "" then
+                        -- ImageRUID is a DataRef at runtime; the icons are plain sprites so
+                        -- no thumbnail:// prefix is needed.
+                        self.rowIcons[i].ImageRUID = DataRef(data.IconRUID)
+                    end
+
+                    self:RefreshLearnButton(i, playerSkill, data)
+                end
+            end
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshLearnButton(integer rowIndex, any playerSkill, any data)
+        -- Dims the "+" when the skill cannot currently be raised, using the same rule the
+        -- server enforces in PlayerSkill:CanLearnSkill.
+        local learnEntity = self.rowLearnButtons[rowIndex]
+        if learnEntity == nil or not isvalid(learnEntity) then return end
+
+        local canLearn = false
+        if isvalid(playerSkill) then
+            canLearn = playerSkill:CanLearnSkill(data.Id)
+        end
+
+        local sprite = learnEntity.SpriteGUIRendererComponent
+        if isvalid(sprite) then
+            sprite.Color = canLearn and Color(0.961, 0.651, 0.137, 1) or Color(0.804, 0.827, 0.867, 1)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void LearnSlot(integer slotIndex)
+        -- "+" pressed: ask the server to spend one skill point on this row's skill.
+        local jobCode = self:GetJobCode()
+        ---@type SkillData
+        local data = _SkillDataLogic:GetSkill(jobCode, self.activeTab, slotIndex)
+        if data == nil then return end
+
+        local playerSkill = self:GetPlayerSkill()
+        if not isvalid(playerSkill) then return end
+
+        -- Selecting first keeps the description panel in sync with what was just raised.
+        self:SelectSlot(slotIndex)
+        playerSkill:RequestLearnSkill(data.Id)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void SelectSlot(integer slotIndex)
+        -- Highlights the chosen row and shows its description.
+        self.activeSlot = slotIndex
+
+        for i, btn in ipairs(self.rowButtons) do
+            local sprite = btn.Entity.SpriteGUIRendererComponent
+            if isvalid(sprite) then
+                local isActive = (i - 1) == slotIndex
+                sprite.Color = isActive and Color(0.851, 0.925, 0.976, 1) or Color(1, 1, 1, 1)
+            end
+        end
+
+        self:RefreshDescription()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshDescription()
+        -- Description panel for the currently selected row.
+        local jobCode = self:GetJobCode()
+        ---@type SkillData
+        local data = _SkillDataLogic:GetSkill(jobCode, self.activeTab, self.activeSlot)
+
+        if data == nil then
+            self.descName.Text = "-"
+            self.descText.Text = "빈 슬롯입니다."
+            return
+        end
+
+        self.descName.Text = data.Name
+        self.descText.Text = data.Description
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshSkillPoint()
+        -- Remaining skill points. Granted on job level-up by PlayerSkill.
+        local playerSkill = self:GetPlayerSkill()
+        if not isvalid(playerSkill) then
+            self.textSkillPoint.Text = "0"
+            return
+        end
+        self.textSkillPoint.Text = tostring(playerSkill.SkillPoints)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        -- Close / tab / row / learn buttons and the player event were all Track()ed under
+        -- this window's id, so one call releases them (this replaced four near-identical
+        -- disconnect loops).
+        _UIManager:ReleaseAll(_UIWindowId.Skill)
+    end
+
+end

@@ -1,0 +1,95 @@
+@Component
+script MonsterHpBar extends Component
+
+    -- Follower HP bar: floats above TargetEntity and reads Hp/MaxHp from a named sibling
+    -- component on that monster. Defaults to the shared script.Monster base; the name stays
+    -- configurable so a monster with HP elsewhere can still drive a bar.
+    @Sync property Entity TargetEntity = nil
+    @Sync property string HpSourceComponent = "script.Monster"
+    @Sync property number YOffset = 0.9
+    @Sync property number BarScale = 4.0
+
+    @HideFromInspector property boolean Inited = false
+    @HideFromInspector property number LastRatio = -1
+
+    -- Resolved once instead of per frame. GetComponent takes a string, so leaving it in
+    -- OnUpdate meant a name lookup every frame for every monster on the map.
+    @HideFromInspector property any HpSource = nil
+
+    method void OnUpdate(number delta)
+        -- Purely a client-side visual: follow the monster and repaint on HP change.
+        if not self:IsClient() then return end
+        if not isvalid(self.TargetEntity) then return end
+
+        -- Follow above the monster's head (Body-less entity → direct transform write is allowed).
+        local tp = self.TargetEntity.TransformComponent.WorldPosition
+        self.Entity.TransformComponent.WorldPosition = Vector3(tp.x, tp.y + self.YOffset, tp.z)
+
+        if not self.Inited then self:InitBar() end
+        if not self.Inited then return end
+
+        local comp = self.HpSource
+        if not isvalid(comp) then
+            -- The monster may not have finished initializing on this client yet; retry
+            -- until it resolves, then never look it up again.
+            comp = self.TargetEntity:GetComponent(self.HpSourceComponent)
+            if not isvalid(comp) then return end
+            self.HpSource = comp
+        end
+        local maxhp = comp.MaxHp
+        if maxhp <= 0 then return end
+        local ratio = math.max(0, math.min(1, comp.Hp / maxhp))
+
+        local pixel = self.Entity.PixelRendererComponent
+        if ratio <= 0 then
+            -- Monster dead/hidden → hide the bar; it reappears full on respawn.
+            if isvalid(pixel) then pixel:SetAlpha(0) end
+            self.LastRatio = -1
+            return
+        end
+
+        if ratio ~= self.LastRatio then
+            self.LastRatio = ratio
+            if isvalid(pixel) then pixel:SetAlpha(1) end
+            self:Paint(ratio)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void InitBar()
+        -- Lazy pixel-buffer init (renderer may not be ready at spawn time on the client).
+        local pixel = self.Entity.PixelRendererComponent
+        if pixel == nil then return end
+        pixel:ResetWithColor(16, 3, Color(0, 1, 0, 1))
+        pixel.SortingLayer = "MapLayer0"
+        pixel.OrderInLayer = 20
+        self.Entity.TransformComponent.Scale = Vector3(self.BarScale, self.BarScale, 1)
+        self.Inited = true
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Paint(number ratio)
+        -- Fill left-to-right; green >60%, yellow 31-60%, red <=30%. Empty cells stay dark.
+        local pixel = self.Entity.PixelRendererComponent
+        if pixel == nil then return end
+        local fillWidth = math.max(0, math.floor(ratio * 16))
+        local barColor
+        if ratio <= 0.3 then
+            barColor = Color(1, 0, 0, 1)
+        elseif ratio <= 0.6 then
+            barColor = Color(1, 1, 0, 1)
+        else
+            barColor = Color(0, 1, 0, 1)
+        end
+        for x = 1, 16 do
+            for y = 1, 3 do
+                if x <= fillWidth then
+                    pixel:SetPixel(x, y, barColor)
+                else
+                    pixel:SetPixel(x, y, Color(0.15, 0.15, 0.15, 0.85))
+                end
+            end
+        end
+    end
+
+end

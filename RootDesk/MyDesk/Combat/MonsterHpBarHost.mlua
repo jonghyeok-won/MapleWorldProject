@@ -1,0 +1,43 @@
+@Component
+script MonsterHpBarHost extends Component
+
+    -- Attach to any monster to give it a follower HP bar. Every monster now exposes HP through
+    -- the shared script.Monster component, so only the offsets change per monster. The name is
+    -- still overridable for a monster that owns HP somewhere else.
+    property string HpSourceComponent = "script.Monster"
+    property string HpBarModelId = "monsterhpbar"
+    property number YOffset = 0.9
+    property number BarScale = 4.0
+
+    @HideFromInspector property any BarEntity = nil
+
+    @ExecSpace("ServerOnly")
+    method void OnBeginPlay()
+        -- Spawn the bar and wire it to this monster; the bar follows/renders on the client.
+        local map = self.Entity.CurrentMap
+        if not isvalid(map) then return end
+        local pos = self.Entity.TransformComponent.WorldPosition
+        local bar = _SpawnService:SpawnByModelId(self.HpBarModelId, "HpBar", pos, map)
+        if not isvalid(bar) then
+            log_error("MonsterHpBarHost: SpawnByModelId returned nil for " .. self.HpBarModelId)
+            return
+        end
+        self.BarEntity = bar
+        local barComp = bar:GetComponent("script.MonsterHpBar")
+        if isvalid(barComp) then
+            barComp.TargetEntity = self.Entity
+            barComp.HpSourceComponent = self.HpSourceComponent
+            barComp.YOffset = self.YOffset
+            barComp.BarScale = self.BarScale
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnEndPlay()
+        -- Remove the bar when the monster leaves.
+        if isvalid(self.BarEntity) then
+            self.BarEntity:Destroy()
+        end
+    end
+
+end

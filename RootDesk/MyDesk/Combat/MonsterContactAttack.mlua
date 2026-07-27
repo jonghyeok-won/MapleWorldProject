@@ -1,0 +1,57 @@
+@Component
+script MonsterContactAttack extends AttackComponent
+
+    -- Per-monster contact damage. Set this in each monster's .model (dummy=0, snail=5).
+    @Sync property integer ContactDamage = 0
+
+    property number AttackInterval = 1.0
+    property number BoxWidth = 0.9
+    property number BoxHeight = 0.9
+    property number BoxOffsetY = 0.4
+
+    @HideFromInspector property integer TimerId = 0
+
+    @ExecSpace("ServerOnly")
+    method void OnBeginPlay()
+        -- Harmless monsters (ContactDamage <= 0, e.g. the dummy) never start an attack timer.
+        if self.ContactDamage <= 0 then return end
+        self.TimerId = _TimerService:SetTimerRepeat(function() self:DoContactAttack() end, self.AttackInterval)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnEndPlay()
+        -- Always release the repeating timer.
+        if self.TimerId ~= 0 then
+            _TimerService:ClearTimer(self.TimerId)
+            self.TimerId = 0
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void DoContactAttack()
+        -- Skip while the monster is dead/inactive (convention: dead monsters disable their HitComponent).
+        local hit = self.Entity.HitComponent
+        if isvalid(hit) and hit.Enable == false then return end
+
+        local t = self.Entity.TransformComponent
+        if not isvalid(t) then return end
+        local pos = t.WorldPosition
+        local shape = BoxShape(Vector2(pos.x, pos.y + self.BoxOffsetY), Vector2(self.BoxWidth, self.BoxHeight), 0)
+        self:AttackFast(shape, nil, CollisionGroups.HitBox)
+    end
+
+    method integer CalcDamage(Entity attacker, Entity defender, string attackInfo)
+        -- Flat per-monster contact damage, routed through DamageCalcLogic so player-side
+        -- mitigation (armor, shields, buffs) only has to be implemented once.
+        -- No @ExecSpace: the parent AttackComponent declares none, and adding one here
+        -- raises LEA-3014 SignatureMismatch at play time.
+        return _DamageCalcLogic:CalcMonsterDamage(self.ContactDamage, attacker, defender)
+    end
+
+    method boolean IsAttackTarget(Entity defender, string attackInfo)
+        -- Only players take contact damage; never other monsters sharing the HitBox group.
+        if isvalid(defender.PlayerComponent) == false then return false end
+        return __base:IsAttackTarget(defender, attackInfo)
+    end
+
+end

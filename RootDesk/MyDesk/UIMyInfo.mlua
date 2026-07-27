@@ -1,0 +1,200 @@
+@Component
+script UIMyInfo extends Component
+
+	-- Always-on player HUD (name / class / level / HP / MP / EXP).
+	--
+	-- This is the hottest client path in the project - it is the only UI that is visible
+	-- every frame of every session. It therefore does the MINIMUM per frame:
+	--
+	--   * HP is polled (PlayerComponent.Hp has no change event) but guarded by a dirty
+	--     check, so the bar/text are only rewritten when the value actually moved.
+	--   * Level / class / EXP / MP are event-driven (JobLevelChangedEvent,
+	--     JobAccExpChangedEvent) - the same events StatWindow already subscribes to.
+	--     They used to be recomputed every frame, which meant two dataset lookups
+	--     (GetCurrentExp / GetMaxExp), a JobDataLogic lookup, three Vector2 allocations
+	--     and four string.format calls on every single frame.
+	--
+	-- LocalPlayer is not guaranteed to exist at OnBeginPlay, so player-dependent setup is
+	-- deferred to TryBindPlayer and retried from OnUpdate until it succeeds. The previous
+	-- version indexed _UserService.LocalPlayer.PlayerComponent.Nickname unguarded in
+	-- OnBeginPlay, which is a nil crash whenever the HUD initializes before the player.
+
+	property UITransformComponent hpBar = nil
+
+	property number maxWidth = 0
+
+	property TextComponent hpText = nil
+
+	property UITransformComponent mpBar = nil
+
+	property number maxMpWidth = 0
+
+	property TextComponent mpText = nil
+
+	property UITransformComponent expBar = nil
+
+	property number maxExpWidth = 0
+
+	property TextComponent expText = nil
+
+	property TextComponent classText = nil
+
+	property TextComponent levelText = nil
+
+	property TextComponent nameText = nil
+
+	-- Set once TryBindPlayer has resolved LocalPlayer and wired the job events.
+	property boolean playerBound = false
+	property any playerEventHandlers = nil
+
+	-- HP dirty check. -1 forces the first paint.
+	property number lastHp = -1
+	property number lastMaxHp = -1
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		-- Cache the UI child references. These are all inside this group, so they exist
+		-- regardless of whether the player entity has spawned yet.
+		self.playerEventHandlers = {}
+
+		local currentPath = self.Entity.Path
+
+		self.nameText = _EntityService:GetEntityByPath(currentPath .. "/info_top/text_name").TextComponent
+		self.hpText = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Hp/text_value").TextComponent
+
+		self.hpBar = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Hp/img_bar").UITransformComponent
+		self.maxWidth = self.hpBar.RectSize.x
+
+		self.mpBar = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Mp/img_bar").UITransformComponent
+		self.mpText = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Mp/text_value").TextComponent
+		self.maxMpWidth = self.mpBar.RectSize.x
+
+		self.expBar = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Exp/img_bar").UITransformComponent
+		self.expText = _EntityService:GetEntityByPath(currentPath .. "/info_bottom/Exp/text_value").TextComponent
+		self.maxExpWidth = self.expBar.RectSize.x
+
+		self.classText = _EntityService:GetEntityByPath(currentPath .. "/info_top/text_class").TextComponent
+		self.levelText = _EntityService:GetEntityByPath(currentPath .. "/info_top/text_level").TextComponent
+
+		log("[UIMyInfo] UI refs cached, waiting for LocalPlayer")
+	end
+
+	@ExecSpace("ClientOnly")
+	method boolean TryBindPlayer()
+		-- One-time player-dependent setup: nickname, job event subscriptions, first paint.
+		-- Returns false while the player (or its job sync) is not ready yet.
+		local player = _UserService.LocalPlayer
+		if not isvalid(player) then return false end
+
+		local playerJob = player.PlayerJob
+		if not isvalid(playerJob) or playerJob.InitSyncEnd == false then return false end
+
+		local pc = player.PlayerComponent
+		if isvalid(pc) and isvalid(self.nameText) then
+			self.nameText.Text = pc.Nickname
+		end
+
+		-- Level / EXP / class / MP all change only through these two events, so the HUD no
+		-- longer has to recompute them on a frame timer.
+		for _, evtType in ipairs({ JobLevelChangedEvent, JobAccExpChangedEvent }) do
+			local h = player:ConnectEvent(evtType, function() self:RefreshJobInfo() end)
+			table.insert(self.playerEventHandlers, { evt = evtType, eventHandler = h })
+		end
+
+		self.playerBound = true
+		self:RefreshJobInfo()
+		log("[UIMyInfo] bound to LocalPlayer, job events connected")
+		return true
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnUpdate(number delta)
+		-- Per frame this is: one bool check + one HP dirty check. Nothing else.
+		if not self.playerBound then
+			if not self:TryBindPlayer() then return end
+		end
+		self:RefreshVitals()
+	end
+
+	@ExecSpace("ClientOnly")
+	method void RefreshVitals()
+		-- HP only. Repaints just when the value moved.
+		local player = _UserService.LocalPlayer
+		if not isvalid(player) then return end
+
+		local pc = player.PlayerComponent
+		if not isvalid(pc) then return end
+
+		if pc.Hp == self.lastHp and pc.MaxHp == self.lastMaxHp then
+			return
+		end
+		self.lastHp = pc.Hp
+		self.lastMaxHp = pc.MaxHp
+
+		if isvalid(self.hpBar) and pc.MaxHp > 0 then
+			local ratio = math.max(0, math.min(1, pc.Hp / pc.MaxHp))
+			self.hpBar.RectSize = Vector2(ratio * self.maxWidth, self.hpBar.RectSize.y)
+		end
+		if isvalid(self.hpText) then
+			self.hpText.Text = string.format("%d / %d", pc.Hp, pc.MaxHp)
+		end
+	end
+
+	@ExecSpace("ClientOnly")
+	method void RefreshJobInfo()
+		-- Level / class / EXP / MP. Event-driven, so this runs on level-up and EXP gain only.
+		local player = _UserService.LocalPlayer
+		if not isvalid(player) then return end
+
+		local playerJob = player.PlayerJob
+		if not isvalid(playerJob) or playerJob.InitSyncEnd == false then return end
+
+		local jobCode = playerJob:GetActiveJob()
+		if jobCode == _PlayerJobCodeEnum.None then return end
+
+		local level = playerJob:GetJobLevel(jobCode)
+		self.levelText.Text = "Lv. " .. tostring(level)
+
+		local jobData = _JobDataLogic:GetData(jobCode)
+		if jobData ~= nil then
+			self.classText.Text = jobData.Name
+		end
+
+		-- MP is derived from level by PlayerStat, the single owner of that formula. The
+		-- stat window reads the same methods, so the two displays cannot drift apart.
+		local stat = player.PlayerStat
+		if isvalid(stat) then
+			local maxMp = stat:GetMaxMp()
+			local mp = stat:GetMp()
+			if maxMp > 0 then
+				self.mpBar.RectSize = Vector2(math.max(0, math.min(1, mp / maxMp)) * self.maxMpWidth, self.mpBar.RectSize.y)
+			end
+			self.mpText.Text = string.format("%d / %d", mp, maxMp)
+		end
+
+		local accExp = playerJob.JobAccExps[jobCode] or 0
+		local curExp = _JobBasicStatDataLogic:GetCurrentExp(jobCode, accExp)
+		local maxExp = _JobBasicStatDataLogic:GetMaxExp(jobCode, level)
+		if maxExp ~= nil and maxExp > 0 then
+			self.expBar.RectSize = Vector2(math.max(0, math.min(1, curExp / maxExp)) * self.maxExpWidth, self.expBar.RectSize.y)
+			self.expText.Text = string.format("%d / %d", curExp, maxExp)
+		else
+			self.expBar.RectSize = Vector2(self.maxExpWidth, self.expBar.RectSize.y)
+			self.expText.Text = "MAX"
+		end
+
+		log(string.format("[UIMyInfo] job info repainted: Lv.%d exp=%s", level, tostring(curExp)))
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnEndPlay()
+		-- Release the job event subscriptions.
+		local player = _UserService.LocalPlayer
+		if self.playerEventHandlers ~= nil and isvalid(player) then
+			for _, entry in ipairs(self.playerEventHandlers) do
+				player:DisconnectEvent(entry.evt, entry.eventHandler)
+			end
+		end
+	end
+
+end

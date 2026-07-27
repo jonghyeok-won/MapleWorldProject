@@ -1,0 +1,244 @@
+@Component
+script MonsterAI extends Component
+
+    -- Generic monster movement + sprite driver (Pattern A: this script assigns SpriteRUID
+    -- directly, so no AIChaseComponent / AIWanderComponent and no ActionSheet pipeline).
+    --
+    -- A new monster is a `.model` with different values here - NOT a new script. Replaces
+    -- the former `script.SnailAI`, which hardcoded one patrol behaviour and one sprite set.
+    --
+    -- Behavior:
+    --   "Patrol"  walk left/right within PatrolRange of the spawn point, reversing at the edges
+    --   "Chase"   patrol until a player enters DetectRange, then follow them
+    --   "Static"  never move (turret, practice target, decoration with HP)
+    --
+    -- Attacking is NOT handled here - script.MonsterContactAttack owns contact damage on its
+    -- own timer, independent of which Behavior this monster uses.
+
+    property string Behavior = "Patrol"
+
+    -- Per-state clips. Leave a RUID empty to keep whatever is currently rendered.
+    property string StandRUID = ""
+    property string MoveRUID = ""
+    property string DieRUID = ""
+
+    @Sync property number PatrolRange = 3.0
+    -- Chase only: how far this monster notices a player. It gives up at DetectRange * LoseRangeFactor.
+    @Sync property number DetectRange = 5.0
+    property number LoseRangeFactor = 1.5
+    -- Seconds between player scans. Scanning every frame is wasteful and invisible to the player.
+    property number ScanInterval = 0.25
+
+    -- Sprite resources face LEFT by default, so moving right (+1) needs a negative Scale.x.
+    -- Set false for a sprite sheet drawn facing right.
+    property boolean SpriteFacesLeft = true
+
+    -- Behavior resolved to an integer ONCE at spawn (0 Patrol / 1 Chase / 2 Static).
+    -- OnUpdate used to compare the raw string twice per frame per monster, and an
+    -- unrecognised value (e.g. "chase" in the wrong case) fell through to Patrol with no
+    -- error at all - ResolveBehavior now warns instead.
+    @HideFromInspector property integer BehaviorMode = 0
+
+    @HideFromInspector property number MoveDir = 1
+    @HideFromInspector property number SpawnX = 0
+    @HideFromInspector property boolean DeathPlayed = false
+    @HideFromInspector property boolean IsChasing = false
+    @HideFromInspector property number ScanTimer = 0
+    @HideFromInspector property any ChaseTarget = nil
+    @HideFromInspector property any MonsterComp = nil
+
+    @ExecSpace("ServerOnly")
+    method void OnBeginPlay()
+        -- Cache the sibling HP component and pick a random initial patrol direction.
+        self.SpawnX = self.Entity.TransformComponent.WorldPosition.x
+        self.MonsterComp = self.Entity:GetComponent("script.Monster")
+        self.BehaviorMode = self:ResolveBehavior(self.Behavior)
+        self.MoveDir = (_UtilLogic:RandomDouble() < 0.5) and -1 or 1
+        self:EnterMove()
+        log(string.format("[MonsterAI] %s behavior=%s mode=%d",
+            self.Entity.Name, self.Behavior, self.BehaviorMode))
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer ResolveBehavior(string behavior)
+        -- String from the .model -> internal mode. Unknown values fall back to Patrol, but
+        -- loudly: a silent fallback is how a mistyped Behavior used to look identical to a
+        -- monster that was genuinely meant to patrol.
+        if behavior == "Chase" then return 1 end
+        if behavior == "Static" then return 2 end
+        if behavior ~= "Patrol" then
+            log_warning(string.format("[MonsterAI] %s has unknown Behavior '%s' - using Patrol",
+                self.Entity.Name, tostring(behavior)))
+        end
+        return 0
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SetSprite(string ruid)
+        -- Swaps the rendered clip. Empty RUID means "leave the current clip alone".
+        if ruid == "" then return end
+        local sprite = self.Entity.SpriteRendererComponent
+        if isvalid(sprite) then sprite.SpriteRUID = ruid end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void EnterMove()
+        -- Switch to the walking clip and orient to the current direction.
+        self:SetSprite(self.MoveRUID)
+        self:FaceDir()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void EnterStand()
+        -- Switch to the idle clip and halt.
+        self:SetSprite(self.StandRUID)
+        self:StopMovement()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void FaceDir()
+        -- Facing is the sign of Scale.x, not SpriteRendererComponent.FlipX, so the sprite and
+        -- any per-entity collider stay aligned.
+        local t = self.Entity.TransformComponent
+        if not isvalid(t) then return end
+        local s = t.Scale
+        local sign = self.SpriteFacesLeft and -self.MoveDir or self.MoveDir
+        t.Scale = Vector3(math.abs(s.x) * sign, s.y, s.z)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void StopMovement()
+        -- Halts the body without touching Transform directly (entity has a Rigidbody).
+        local mv = self.Entity.MovementComponent
+        if isvalid(mv) then mv:Stop() end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void StepMove()
+        -- One frame of movement in the current direction. deltaTime is only used on ladders,
+        -- so 0 is correct here (matches the official BT move nodes).
+        local mv = self.Entity.MovementComponent
+        if isvalid(mv) then mv:MoveToDirection(Vector2(self.MoveDir, 0), 0) end
+    end
+
+    @ExecSpace("ServerOnly")
+    method Entity FindNearestPlayer(number maxRange)
+        -- Nearest player on this map within maxRange, or nil. Uses squared distance to skip
+        -- the square root on every candidate.
+        local map = self.Entity.CurrentMap
+        if not isvalid(map) then return nil end
+        local mapComp = map.MapComponent
+        if not isvalid(mapComp) then return nil end
+
+        local users = _UserService:GetUsersByMapComponent(mapComp)
+        if users == nil then return nil end
+
+        local myPos = self.Entity.TransformComponent.WorldPosition
+        local bestDistSq = maxRange * maxRange
+        local best = nil
+
+        for _, user in pairs(users) do
+            if isvalid(user) then
+                local p = user.TransformComponent.WorldPosition
+                local dx = p.x - myPos.x
+                local dy = p.y - myPos.y
+                local distSq = dx * dx + dy * dy
+                if distSq <= bestDistSq then
+                    bestDistSq = distSq
+                    best = user
+                end
+            end
+        end
+
+        return best
+    end
+
+    @ExecSpace("ServerOnly")
+    method void UpdateChaseTarget(number delta)
+        -- Re-scans for a target every ScanInterval seconds. Uses a wider range while already
+        -- chasing so the monster does not flicker in and out at the detection boundary.
+        self.ScanTimer = self.ScanTimer - delta
+        if self.ScanTimer > 0 then return end
+        self.ScanTimer = self.ScanInterval
+
+        local range = self.DetectRange
+        if self.IsChasing then range = self.DetectRange * self.LoseRangeFactor end
+
+        local target = self:FindNearestPlayer(range)
+        self.ChaseTarget = target
+
+        local nowChasing = isvalid(target)
+        if nowChasing ~= self.IsChasing then
+            self.IsChasing = nowChasing
+            log(string.format("[MonsterAI] %s chasing=%s", self.Entity.Name, tostring(nowChasing)))
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void TickChase()
+        -- Walk toward the current target, flipping to face it.
+        local target = self.ChaseTarget
+        if not isvalid(target) then return end
+
+        local myX = self.Entity.TransformComponent.WorldPosition.x
+        local targetX = target.TransformComponent.WorldPosition.x
+        local dir = (targetX >= myX) and 1 or -1
+
+        if dir ~= self.MoveDir then
+            self.MoveDir = dir
+            self:FaceDir()
+        end
+        self:StepMove()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void TickPatrol()
+        -- Walk between SpawnX +/- PatrolRange, reversing at the edges.
+        local x = self.Entity.TransformComponent.WorldPosition.x
+        if self.MoveDir > 0 and x >= self.SpawnX + self.PatrolRange then
+            self.MoveDir = -1
+            self:FaceDir()
+        elseif self.MoveDir < 0 and x <= self.SpawnX - self.PatrolRange then
+            self.MoveDir = 1
+            self:FaceDir()
+        end
+        self:StepMove()
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnUpdate(number delta)
+        -- While dead: play the die clip once and stop. On respawn: reset to the move clip.
+        ---@type Monster
+        local monster = self.MonsterComp
+        if isvalid(monster) and monster.IsDead then
+            if not self.DeathPlayed then
+                self.DeathPlayed = true
+                self:SetSprite(self.DieRUID)
+                self:StopMovement()
+            end
+            return
+        end
+
+        if self.DeathPlayed then
+            self.DeathPlayed = false
+            self.IsChasing = false
+            self.ChaseTarget = nil
+            self:EnterMove()
+        end
+
+        if self.BehaviorMode == 2 then
+            return
+        end
+
+        if self.BehaviorMode == 1 then
+            self:UpdateChaseTarget(delta)
+            if self.IsChasing then
+                self:TickChase()
+                return
+            end
+        end
+
+        self:TickPatrol()
+    end
+
+end

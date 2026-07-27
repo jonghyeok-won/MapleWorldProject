@@ -1,0 +1,80 @@
+@Component
+script PlayerBossProgress extends Component
+
+    -- Per-player record of which one-time boss gates this player has already cleared, so
+    -- a boss-room entrance stays force-locked and its paired portal stays unlocked across
+    -- logout/relogin - not just for the current play session. Portal entities themselves
+    -- only default to "locked"/"open"; they don't remember past sessions on their own.
+    --
+    -- bossKey (BossPortalComponent.BossKey on the gate portal) -> true. Absent key means
+    -- "not yet defeated".
+    property table Defeated = {}
+
+    property string DataStorageKey = "PlayerBossProgress"
+    property boolean IsSaveDB = false
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        -- Registers this component's DataStorage key with PlayerDBManager's batch load.
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            self.Defeated = _HttpService:JSONDecode(storageData.Value)
+        end
+
+        self:ReplayClearedGates()
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData)
+        -- Only writes when something actually changed.
+        if self.IsSaveDB == false then
+            return
+        end
+
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(self.Defeated)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean IsDefeated(string bossKey)
+        return self.Defeated[bossKey] == true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void MarkDefeated(string bossKey)
+        if bossKey == "" or self.Defeated[bossKey] == true then
+            return
+        end
+
+        self.Defeated[bossKey] = true
+        self.IsSaveDB = true
+        log(string.format("[PlayerBossProgress] %s cleared '%s'", self.Entity.Name, bossKey))
+    end
+
+    @ExecSpace("ServerOnly")
+    method void ReplayClearedGates()
+        -- Re-applies every already-cleared gate's end state (unlocked + companion
+        -- entrance closed) now that this player's save data is back.
+        for bossKey, cleared in pairs(self.Defeated) do
+            if cleared == true then
+                local gate = _BossPortalRegistryLogic:GetPortal(bossKey)
+                if isvalid(gate) then
+                    ---@type BossPortalComponent
+                    local gateComp = gate:GetComponent("script.BossPortalComponent")
+                    if isvalid(gateComp) then
+                        gateComp:ForceUnlockedState()
+                    else
+                        log_error("PlayerBossProgress: registered gate for '" .. bossKey .. "' has no script.BossPortalComponent")
+                    end
+                end
+            end
+        end
+    end
+
+end

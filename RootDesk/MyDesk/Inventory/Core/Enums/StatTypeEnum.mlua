@@ -1,0 +1,12 @@
+@Logic
+script StatTypeEnum extends Logic
+
+    property integer Str = 1
+
+    property integer Dex = 2
+
+    property integer Int = 3
+
+    property integer Luk = 4
+
+end

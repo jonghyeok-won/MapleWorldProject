@@ -1,0 +1,33 @@
+@Component
+script PortalGate extends Component
+
+    -- Paired portal to teleport to. EntityRef (not Entity) so the reference survives
+    -- independently of which map is currently active for the local player.
+    @Sync property EntityRef TargetPortal = ""
+
+    @ExecSpace("ServerOnly")
+    method void TeleportPlayer(Entity player)
+        -- Resolves TargetPortal and moves the player to that portal's position/map.
+        if not isvalid(player) then return end
+
+        ---@type BossPortalComponent
+        local gate = self.Entity:GetComponent("script.BossPortalComponent")
+        if isvalid(gate) and not gate:CanUse() then
+            log(string.format("PortalGate: %s is locked - round boss not defeated yet", self.Entity.Name))
+            return
+        end
+
+        if self.TargetPortal == nil or self.TargetPortal.EntityId == "" then
+            log_error("PortalGate: TargetPortal is not set on " .. self.Entity.Name)
+            return
+        end
+        local targetEntity = _EntityService:GetEntity(self.TargetPortal.EntityId)
+        if not isvalid(targetEntity) then
+            log_error("PortalGate: TargetPortal did not resolve to a valid entity")
+            return
+        end
+        _TeleportService:TeleportToEntity(player, targetEntity)
+        log("PortalGate: teleported player to " .. targetEntity.Name)
+    end
+
+end

@@ -1,0 +1,33 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "codeblock://68fb9666-87a1-4fb4-9440-f7982ce4f3a2",
+  "ContentType": "x-mod/codeblock",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "CoreVersion": {
+        "Major": 0,
+        "Minor": 2
+      },
+      "ScriptVersion": {
+        "Major": 1,
+        "Minor": 1
+      },
+      "Description": "",
+      "Id": "68fb9666-87a1-4fb4-9440-f7982ce4f3a2",
+      "Language": 1,
+      "Name": "UIInventoryTabHolder",
+      "Type": 1,
+      "Source": 0,
+      "Target": null
+    }
+  }
+}

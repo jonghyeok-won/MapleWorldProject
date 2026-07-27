@@ -1,0 +1,26 @@
+@Logic
+script BossPortalRegistryLogic extends Logic
+
+    -- Maps a designer-assigned BossKey (BossPortalComponent.BossKey) to that gate portal's
+    -- Entity, so PlayerBossProgress can replay an already-recorded clear without hardcoding
+    -- per-map UUIDs.
+    --
+    -- Populated once per portal by BossPortalComponent.OnBeginPlay. Safe ordering: every
+    -- Static Room entity (all portals across all static maps) initializes at world boot,
+    -- before any player can join - so by the time a player's save data comes back from the
+    -- DB, every BossKey is already registered here.
+
+    property table Portals = {}
+
+    @ExecSpace("ServerOnly")
+    method void RegisterPortal(string bossKey, Entity portalEntity)
+        if bossKey == "" then return end
+        self.Portals[bossKey] = portalEntity
+    end
+
+    @ExecSpace("ServerOnly")
+    method Entity GetPortal(string bossKey)
+        return self.Portals[bossKey]
+    end
+
+end

@@ -1,0 +1,9 @@
+@Event
+script PlayerSkillChangedEvent extends EventType
+
+    -- Fired on the client whenever the player's skill levels or remaining skill points
+    -- change, so the skill window can repaint without polling.
+    -- SkillId is 0 for bulk changes (initial sync, skill-point grant).
+    property integer SkillId = 0
+
+end

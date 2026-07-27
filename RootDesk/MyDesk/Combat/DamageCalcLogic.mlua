@@ -1,0 +1,105 @@
+@Logic
+script DamageCalcLogic extends Logic
+
+    -- Single owner of "how much damage does this hit do".
+    --
+    -- Every attack path routes through here, so a new damage modifier is added in ONE place
+    -- instead of being copy-pasted into each AttackComponent:
+    --   PlayerAttack        -> CalcPlayerDamage
+    --   MonsterContactAttack -> CalcMonsterDamage
+    --
+    -- Mirrors the GearStatCalcLogic design: the stages below are explicit seams. Only the
+    -- base formula is implemented today; the rest intentionally pass the value through.
+
+    -- effective stat = main stat + sub stat * SubStatWeight
+    property number SubStatWeight = 0.2
+
+    property number CriticalRate = 0
+    property number CriticalMultiplier = 1.5
+
+    property boolean IsVerboseLog = false
+
+    method integer CalcPlayerDamage(Entity attacker, Entity defender)
+        -- Full player attack resolution. Returns at least 1 so an attack is never a no-op.
+        if not isvalid(attacker) then
+            return 1
+        end
+
+        ---@type PlayerStat
+        local stat = attacker:GetComponent("script.PlayerStat")
+        if not isvalid(stat) then
+            return 1
+        end
+
+        local raw = self:CalcBaseDamage(stat, attacker)
+        raw = self:ApplySkillCoefficient(raw, attacker)
+        raw = self:ApplyCritical(raw, attacker)
+        raw = self:ApplyDefense(raw, defender)
+
+        if self.IsVerboseLog then
+            log(string.format("[DamageCalc] player damage = %s", tostring(raw)))
+        end
+
+        return math.max(1, math.floor(raw))
+    end
+
+    method number CalcBaseDamage(PlayerStat stat, Entity attacker)
+        -- damage = attack power * (100 + effective stat) / 100
+        -- Main/sub stat and physical-vs-magic come from the ACTIVE job's data row, so a second
+        -- job needs no code change here.
+        local jobCode = _PlayerLookupLogic:GetActiveJob(attacker)
+        local jobData = _JobDataLogic:GetData(jobCode)
+        if jobData == nil then
+            return 1
+        end
+
+        local mainStat = stat:GetTotalStat(jobData.MainStat)
+        local subStat = stat:GetTotalStat(jobData.SubStat)
+        local effectiveStat = mainStat + subStat * self.SubStatWeight
+
+        local attackPower = stat:GetAtk()
+        if jobData.AttackType ~= _AttackTypeEnum.Physical then
+            attackPower = stat:GetMatk()
+        end
+
+        return attackPower * (100 + effectiveStat) / 100
+    end
+
+    method number ApplySkillCoefficient(number damage, Entity attacker)
+        -- Seam: multiply by the active skill's damage % once the skill system lands.
+        -- SkillDataLogic already carries a Damage column for exactly this.
+        return damage
+    end
+
+    method number ApplyCritical(number damage, Entity attacker)
+        -- Seam: CriticalRate is 0 by default, so this is a pass-through until gear/skills
+        -- start contributing crit rate through GearStatCalcLogic.
+        if self.CriticalRate <= 0 then
+            return damage
+        end
+
+        if _UtilLogic:RandomDouble() * 100 >= self.CriticalRate then
+            return damage
+        end
+
+        return damage * self.CriticalMultiplier
+    end
+
+    method number ApplyDefense(number damage, Entity defender)
+        -- Seam: subtract/scale by the defender's defense once monsters carry a Def stat.
+        return damage
+    end
+
+    method integer CalcMonsterDamage(integer flatDamage, Entity attacker, Entity defender)
+        -- Monster attacks are flat per-monster values today. Routed through this Logic anyway
+        -- so player-side mitigation (armor, shields, buffs) only has to be added once.
+        local raw = self:ApplyPlayerMitigation(flatDamage, defender)
+        return math.max(1, math.floor(raw))
+    end
+
+    method number ApplyPlayerMitigation(number damage, Entity defender)
+        -- Seam: reduce incoming damage by the player's equipped defense / active buffs.
+        return damage
+    end
+
+end

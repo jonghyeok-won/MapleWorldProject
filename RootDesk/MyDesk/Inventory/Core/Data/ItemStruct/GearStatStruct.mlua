@@ -1,0 +1,106 @@
+@Struct
+script GearStatStruct
+
+    -- A bundle of gear options. Every option source (base stat / upgrade / enhance /
+    -- potential / set effect) produces one of these, and they are summed together.
+    --
+    -- Flat and Pct are kept in separate tables so the evaluation order is forced:
+    -- all additions first, then all multiplications. Mixing them per-source would make
+    -- the final stat depend on the order equipment happens to be iterated in.
+    --
+    -- Both tables are keyed by the FLAT option type. AddOption normalizes a percent
+    -- type (StrPct) down to its flat key (Str) before storing, so GetFlat/GetPct/Resolve
+    -- all take the same key. This is not serialized - it is a pure runtime value.
+
+    property table Flat = {}
+
+    property table Pct = {}
+
+    method void Reset()
+        -- Assigns fresh tables. Always call this right after GearStatStruct() so an
+        -- instance can never share a table with the property default.
+        self.Flat = {}
+        self.Pct = {}
+    end
+
+    method void AddOption(integer optionType, number value)
+        -- Adds one (OptionType, Value) pair. Composite options (AllStat) are expanded
+        -- here, so no caller downstream needs to know they exist.
+        if optionType == nil or optionType == _GearOptionTypeEnum.None then
+            return
+        end
+        if value == nil or value == 0 then
+            return
+        end
+
+        local expandList = _GearOptionTypeEnum:GetExpandList(optionType)
+        if expandList ~= nil then
+            for _, childType in ipairs(expandList) do
+                self:AddOption(childType, value)
+            end
+            return
+        end
+
+        local key = _GearOptionTypeEnum:ToFlat(optionType)
+        if _GearOptionTypeEnum:IsPercent(optionType) then
+            self.Pct[key] = (self.Pct[key] or 0) + value
+        else
+            self.Flat[key] = (self.Flat[key] or 0) + value
+        end
+    end
+
+    method void AddStruct(GearStatStruct other)
+        -- Merges another bundle into this one.
+        if other == nil then
+            return
+        end
+
+        for key, value in pairs(other.Flat) do
+            self.Flat[key] = (self.Flat[key] or 0) + value
+        end
+
+        for key, value in pairs(other.Pct) do
+            self.Pct[key] = (self.Pct[key] or 0) + value
+        end
+    end
+
+    method number GetFlat(integer optionType)
+        -- Absolute amount accumulated for this option. Accepts a flat or percent type.
+        local key = _GearOptionTypeEnum:ToFlat(optionType)
+        return self.Flat[key] or 0
+    end
+
+    method number GetPct(integer optionType)
+        -- Percent amount accumulated for this option (10 means +10%).
+        local key = _GearOptionTypeEnum:ToFlat(optionType)
+        return self.Pct[key] or 0
+    end
+
+    method number Resolve(integer optionType, number baseValue)
+        -- Final value = (base + flat) * (1 + pct / 100). Caller floors it if it needs an integer.
+        local base = baseValue or 0
+        return (base + self:GetFlat(optionType)) * (1 + self:GetPct(optionType) / 100)
+    end
+
+    method boolean IsEmpty()
+        -- True when no option has been accumulated. Used for debug logging.
+        return next(self.Flat) == nil and next(self.Pct) == nil
+    end
+
+    method string GetLogString()
+        -- Human-readable dump for verification logs.
+        local parts = {}
+        for key, value in pairs(self.Flat) do
+            table.insert(parts, string.format("%s+%s", _GearOptionTypeEnum:EnumToStr(key), tostring(value)))
+        end
+        for key, value in pairs(self.Pct) do
+            table.insert(parts, string.format("%s+%s%%", _GearOptionTypeEnum:EnumToStr(key), tostring(value)))
+        end
+
+        if #parts == 0 then
+            return "(empty)"
+        end
+        return table.concat(parts, " ")
+    end
+
+end

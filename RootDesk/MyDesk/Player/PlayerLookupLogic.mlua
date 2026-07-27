@@ -1,0 +1,44 @@
+@Logic
+script PlayerLookupLogic extends Logic
+
+    -- Single owner of the player -> component -> value lookup chains that every system
+    -- needs but nobody owned.
+    --
+    -- "Which job is this player acting as" was resolved by hand in seven places
+    -- (StatWindow, SkillWindow, DamageCalcLogic, PlayerStat, MonsterRewardLogic, UIMyInfo,
+    -- ItemUseLogic), and three of those had wrapped it in a private method with a different
+    -- name each time (ResolveJobCode / GetActiveJob / GetJobCode). Every copy repeated the
+    -- same isvalid checks and the same None fallback, so a missed guard in any one of them
+    -- was a nil crash that the other six would not catch.
+    --
+    -- The project already centralised the FORMULAS (DamageCalcLogic / RewardCalcLogic /
+    -- GearStatCalcLogic). This does the same for the lookups feeding them.
+
+    method integer GetActiveJob(Entity player)
+        -- The job this player is currently acting as, or None if the player, its PlayerJob
+        -- component, or its job selection is not available. Callers never have to branch on
+        -- an intermediate nil.
+        if not isvalid(player) then
+            return _PlayerJobCodeEnum.None
+        end
+
+        local playerJob = player.PlayerJob
+        if not isvalid(playerJob) then
+            return _PlayerJobCodeEnum.None
+        end
+
+        return playerJob:GetActiveJob()
+    end
+
+    method boolean IsJobReady(Entity player)
+        -- Whether this player's job data has finished its initial sync. UI that paints job
+        -- numbers must wait for this, otherwise it shows zeros.
+        if not isvalid(player) then
+            return false
+        end
+
+        local playerJob = player.PlayerJob
+        return isvalid(playerJob) and playerJob.InitSyncEnd
+    end
+
+end

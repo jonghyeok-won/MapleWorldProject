@@ -1,0 +1,9 @@
+@Logic
+script AttackTypeEnum extends Logic
+
+    -- Physical damage scales off Atk; Magic damage scales off Matk.
+    property integer Physical = 0
+
+    property integer Magic = 1
+
+end

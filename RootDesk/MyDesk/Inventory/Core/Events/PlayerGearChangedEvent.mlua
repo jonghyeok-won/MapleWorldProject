@@ -1,0 +1,21 @@
+@Event
+script PlayerGearChangedEvent extends EventType
+
+    -- Fired on the player entity whenever the equipped-gear composition or an equipped
+    -- item's own options change, so cached stat totals can be invalidated.
+    --
+    -- Unlike InvenAttachNormalGearEvent / InvenDetachNormalGearEvent (which are only sent
+    -- from @ExecSpace("Client") response paths), this one is sent on BOTH sides. The server
+    -- needs it because damage is calculated server-side - without a server-side signal a
+    -- cached stat total would never refresh and equipment changes would not affect damage.
+    --
+    -- Later gear systems (enhance / upgrade / potential re-roll) send this too.
+
+    property integer Job = 0
+
+    method void Init(integer job)
+        -- job: PlayerJobCodeEnum value whose equipment changed. 0 = unspecified / all.
+        self.Job = job
+    end
+
+end

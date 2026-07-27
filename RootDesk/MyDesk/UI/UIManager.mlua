@@ -1,0 +1,249 @@
+@Logic
+script UIManager extends Logic
+
+    -- The single standard for window framing behavior (open/close/toggle/front/ESC).
+    -- Each window keeps its own CONTENT logic and only registers here for framing.
+    --
+    -- Registry entry shape: { group = Entity, onOpen = fn|nil, onClose = fn|nil, order = int }
+    property table windows = {}
+
+    -- Managed windows are all normalized onto GroupType = UIType(2), so a single GroupOrder
+    -- counter fully decides stacking (no cross-layer inversion).
+    property integer nextOrder = 20
+
+    property any escHandler = nil
+
+    -- Every window hotkey in the game, registered through BindToggleKey.
+    --
+    -- Deliberately an ARRAY of { key, id, guard } compared with ==, not a table keyed by the
+    -- KeyboardKey value: an engine enum value is not guaranteed to hash to the same table
+    -- key it was stored under, and a failed lookup would silently disable the hotkey with
+    -- no error. The list is walked once per key press (not per frame), so the cost is nil.
+    property table toggleKeys = {}
+
+    -- Event subscriptions owned by each window, so a window does not have to keep its own
+    -- parallel handler list + disconnect loop. ownerTag -> array of
+    -- { target = Entity, evt = EventType, eventHandler = EventHandlerBase }
+    property table tracked = {}
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- One input subscription for the whole UI layer: ESC plus every registered hotkey.
+        self.escHandler = _InputService:ConnectEvent(KeyDownEvent, self.OnKeyDown)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnKeyDown(KeyDownEvent event)
+        if event.key == KeyboardKey.Escape then
+            self:CloseTop()
+            return
+        end
+
+        for _, binding in ipairs(self.toggleKeys) do
+            if event.key == binding.key then
+                -- A guard returning false means "not ready yet" (e.g. the player's job or
+                -- inventory has not finished its initial sync) - swallow the key silently,
+                -- exactly as each window used to do inline.
+                if binding.guard == nil or binding.guard() ~= false then
+                    self:Toggle(binding.id)
+                end
+                return
+            end
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void BindToggleKey(string id, any key, any guard)
+        -- Registers a hotkey that toggles this window. `guard` is optional; when supplied it
+        -- is a no-arg function returning false to suppress the toggle.
+        --
+        -- This exists so the key map lives in ONE place. Each window used to own a private
+        -- KeyDownEvent subscription plus an OnKeyDown that compared a single key and an
+        -- OnEndPlay that released it - the same ~15 lines copied per window, and no single
+        -- file you could read to find out which keys the game uses.
+        table.insert(self.toggleKeys, { key = key, id = id, guard = guard })
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Track(string owner, Entity target, any evtType, any callback)
+        -- Connects an event and remembers it under `owner` (use the window's _UIWindowId).
+        -- ReleaseAll(owner) disconnects everything in one call, which replaces the
+        -- per-window handler tables and near-identical disconnect loops in OnEndPlay.
+        if not isvalid(target) then return end
+
+        local list = self.tracked[owner]
+        if list == nil then
+            list = {}
+            self.tracked[owner] = list
+        end
+
+        local h = target:ConnectEvent(evtType, callback)
+        table.insert(list, { target = target, evt = evtType, eventHandler = h })
+    end
+
+    @ExecSpace("ClientOnly")
+    method void ReleaseAll(string owner)
+        -- Disconnects every event Track()ed under this owner.
+        local list = self.tracked[owner]
+        if list == nil then return end
+
+        for _, entry in ipairs(list) do
+            if isvalid(entry.target) then
+                entry.target:DisconnectEvent(entry.evt, entry.eventHandler)
+            end
+        end
+        self.tracked[owner] = nil
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Register(string id, Entity groupEntity, table options)
+        -- Registers (or re-registers) a window. options is a table; options.onOpen / options.onClose
+        -- are optional client closures run around the enable/disable.
+        if not isvalid(groupEntity) then
+            log_error("UIManager.Register: invalid group entity for '" .. id .. "'")
+            return
+        end
+
+        local entry = self.windows[id]
+        if entry == nil then
+            entry = { order = 0 }
+            self.windows[id] = entry
+        end
+        entry.group = groupEntity
+        entry.onOpen = options ~= nil and options.onOpen or nil
+        entry.onClose = options ~= nil and options.onClose or nil
+
+        -- NOTE: Do not touch GroupType here. UI-editor groups already default to UIType(2),
+        -- so every managed window shares one layer and GroupOrder alone controls stacking.
+        -- Re-assigning GroupType at runtime disrupts the group's input registration and makes
+        -- its buttons stop receiving clicks.
+
+        -- Guarantee the window is interactable. A root CanvasGroup with BlocksRaycasts = false
+        -- makes the whole window click-through, so its own X / +/ tab / item buttons never receive
+        -- clicks. UI-editor windows sometimes ship with this off; force it on for every managed
+        -- window (this is the documented standard for an interactive popup root). Unlike GroupType,
+        -- BlocksRaycasts is a normal per-frame-safe property (fade animations toggle it every frame).
+        local canvasGroup = groupEntity.CanvasGroupComponent
+        if isvalid(canvasGroup) then
+            canvasGroup.BlocksRaycasts = true
+        end
+
+        -- Windows start hidden and are opened explicitly.
+        groupEntity.Enable = false
+    end
+
+    @ExecSpace("ClientOnly")
+    method void BindCloseButton(string id, Entity buttonEntity)
+        -- Uniformly wires an X button to close its window through the manager. Tracked under
+        -- the window id so it is released with the rest (it used to leak - the handler was
+        -- connected and never stored anywhere).
+        if not isvalid(buttonEntity) then
+            return
+        end
+        self:Track(id, buttonEntity, ButtonClickEvent, function() self:Close(id) end)
+    end
+
+    @ExecSpace("ClientOnly")
+    method boolean IsOpen(string id)
+        local entry = self.windows[id]
+        if entry == nil or not isvalid(entry.group) then
+            return false
+        end
+        return entry.group.Enable
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Open(string id)
+        local entry = self.windows[id]
+        if entry == nil then
+            -- Previously a silent no-op, which made a mistyped id indistinguishable from a
+            -- window that simply refused to open. Use the _UIWindowId constants.
+            log_error("UIManager.Open: no window registered as '" .. tostring(id) .. "'")
+            return
+        end
+        if not isvalid(entry.group) then
+            return
+        end
+
+        if entry.onOpen ~= nil then
+            entry.onOpen()
+        end
+        entry.group.Enable = true
+        self:BringToFront(id)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Close(string id)
+        local entry = self.windows[id]
+        if entry == nil or not isvalid(entry.group) then
+            return
+        end
+
+        entry.group.Enable = false
+        if entry.onClose ~= nil then
+            entry.onClose()
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Toggle(string id)
+        if self:IsOpen(id) then
+            self:Close(id)
+        else
+            self:Open(id)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void BringToFront(string id)
+        -- Raises this window above every other UIGroup.
+        --
+        -- GroupOrder does NOT decide runtime render order. The engine documents it as the
+        -- ordering used by the UIGroup *edit window*, and at runtime a group with a lower
+        -- GroupOrder still drew on top. What actually decides it is the sibling order under
+        -- /ui: the later sibling renders in front. So SetSiblingIndex is the real move here;
+        -- GroupOrder is kept in sync only so the editor listing matches the visual stack.
+        local entry = self.windows[id]
+        if entry == nil or not isvalid(entry.group) then
+            return
+        end
+
+        self.nextOrder = self.nextOrder + 1
+        entry.order = self.nextOrder
+
+        local groupComp = entry.group.UIGroupComponent
+        if isvalid(groupComp) then
+            groupComp.GroupOrder = self.nextOrder
+        end
+
+        -- A deliberately large index moves the group to the end of the sibling list.
+        local transform = entry.group.UITransformComponent
+        if isvalid(transform) then
+            _UILogic:SetSiblingIndex(transform, 1000000)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void CloseTop()
+        -- Closes the open window with the highest z-order (ESC behavior).
+        local topId = nil
+        local topOrder = -1
+        for id, entry in pairs(self.windows) do
+            if isvalid(entry.group) and entry.group.Enable and entry.order > topOrder then
+                topOrder = entry.order
+                topId = id
+            end
+        end
+        if topId ~= nil then
+            self:Close(topId)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        if self.escHandler ~= nil then
+            _InputService:DisconnectEvent(KeyDownEvent, self.escHandler)
+        end
+    end
+
+end

@@ -1,0 +1,65 @@
+@Logic
+script RewardCalcLogic extends Logic
+
+    -- Single owner of "how much actually gets granted" when a monster dies.
+    -- Monster.model values (MesoReward / ExpReward / DropItemChance) are the DESIGN base
+    -- numbers - swap them freely per monster type/level, no script changes needed. This
+    -- logic owns the FORMULA applied on top:
+    --
+    --   CalcMesoDrop  base -> +/-MesoVariance roll -> ApplyMesoRateBonus (seam)
+    --   CalcExpReward base -> ApplyExpRateBonus (seam)
+    --   RollItemDrop  base chance -> ApplyItemRateBonus (seam) -> random roll
+    --
+    -- The three ApplyXRateBonus seams are pass-through today; they are where a future
+    -- account-wide meso/exp/item acquisition-rate stat, buff, or event multiplier plugs in
+    -- without touching Monster.mlua or any .model.
+
+    property number MesoVarianceMin = 0.8
+    property number MesoVarianceMax = 1.2
+
+    @ExecSpace("ServerOnly")
+    method integer CalcMesoDrop(integer baseMeso, Entity killer)
+        -- e.g. baseMeso=100 -> a random amount in [80, 120].
+        if baseMeso <= 0 then return 0 end
+
+        local roll = self.MesoVarianceMin + _UtilLogic:RandomDouble() * (self.MesoVarianceMax - self.MesoVarianceMin)
+        local amount = math.floor(baseMeso * roll + 0.5)
+        amount = self:ApplyMesoRateBonus(amount, killer)
+        return math.max(1, amount)
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer ApplyMesoRateBonus(integer amount, Entity killer)
+        -- Seam: future meso-acquisition-rate stat/buff/event. Pass-through for now.
+        return amount
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer CalcExpReward(integer baseExp, Entity killer)
+        -- Fixed grant (no variance) - only the rate-bonus seam applies.
+        if baseExp <= 0 then return 0 end
+        return self:ApplyExpRateBonus(baseExp, killer)
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer ApplyExpRateBonus(integer amount, Entity killer)
+        -- Seam: future exp-acquisition-rate stat/buff/event. Pass-through for now.
+        return amount
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean RollItemDrop(number dropChancePercent, Entity killer)
+        -- dropChancePercent is 0-100. Caller (Monster) already checked DropItemId > 0.
+        if dropChancePercent <= 0 then return false end
+
+        local effectiveChance = self:ApplyItemRateBonus(dropChancePercent, killer)
+        return _UtilLogic:RandomDouble() * 100 < effectiveChance
+    end
+
+    @ExecSpace("ServerOnly")
+    method number ApplyItemRateBonus(number chancePercent, Entity killer)
+        -- Seam: future item-drop-rate stat/buff/event. Pass-through for now.
+        return chancePercent
+    end
+
+end

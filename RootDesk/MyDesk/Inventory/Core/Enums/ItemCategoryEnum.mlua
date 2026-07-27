@@ -1,0 +1,57 @@
+@Logic
+script ItemCategoryEnum extends Logic
+
+	property table StringToEnumTable = {}
+
+	property table EnumToUIString = {}
+
+	-- Usable-item EFFECTS used to live here as a closure table. They now live in
+	-- ItemUseLogic, which receives the using player entity — something this enum's call
+	-- signature never passed, so no real effect could be implemented from here.
+
+	property integer None = 0
+
+	property integer Gear = 1
+
+	property integer Usable = 2
+
+	method void Init()
+		local stringToEnumTable = {}
+		self.StringToEnumTable = stringToEnumTable
+		stringToEnumTable["None"] = self.None
+		stringToEnumTable["Gear"] = self.Gear
+		stringToEnumTable["Usable"] = self.Usable
+		
+		local enumToUIString = {}
+		self.EnumToUIString = enumToUIString
+		enumToUIString[self.None] = "None"
+		enumToUIString[self.Gear] = "Gear"
+		enumToUIString[self.Usable] = "Usable"
+	end
+
+	method integer ToInt(string typeStr)
+		local enum = self.StringToEnumTable[typeStr]
+		if enum == nil then
+			return self.None
+		end
+		return enum
+	end
+
+	method string ToUIString(integer enum)
+		local str = self.EnumToUIString[enum]
+		if str == nil then
+			return "None"
+		end
+		return str
+	end
+
+	method table ToTable()
+		local result = {}
+		for strType, type in pairs(self.StringToEnumTable) do
+			table.insert(result, type)
+		end
+		
+		return result
+	end
+
+end

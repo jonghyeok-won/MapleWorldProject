@@ -1,0 +1,111 @@
+@Logic
+script GearStatCalcLogic extends Logic
+
+    -- Single entry point for "what do this player's equipped items add up to".
+    --
+    -- Every gear system joins here and nowhere else:
+    --   base (ItemGearData) -> upgrade -> enhance -> potential -> set effect
+    -- Consumers (PlayerStat, stat window, tooltips) only ever call GetTotalEquipOptions,
+    -- so adding a system does not touch consumer code.
+    --
+    -- Currently implemented: base stats only. The other four are stubs that intentionally
+    -- do nothing yet - they are the seams the later phases fill in.
+
+    property boolean IsVerboseLog = false
+
+    method GearStatStruct CreateStat()
+        -- Allocates an empty option bundle. Always use this instead of GearStatStruct()
+        -- directly so Reset() is never forgotten.
+        local stat = GearStatStruct()
+        stat:Reset()
+        return stat
+    end
+
+    method GearStatStruct GetTotalEquipOptions(table itemStructList)
+        -- Sum of every equipped item's final options, plus set effects.
+        local total = self:CreateStat()
+        if itemStructList == nil then
+            return total
+        end
+
+        for _, itemStruct in ipairs(itemStructList) do
+            self:AccumulateItemOptions(itemStruct, total)
+        end
+
+        self:AccumulateSetOptions(itemStructList, total)
+
+        if self.IsVerboseLog then
+            log(string.format("[GearStatCalc] total = %s", total:GetLogString()))
+        end
+
+        return total
+    end
+
+    method GearStatStruct GetItemOptions(ItemStruct itemStruct)
+        -- One item's final options. Used by tooltips and by the enhance/potential UI.
+        local stat = self:CreateStat()
+        self:AccumulateItemOptions(itemStruct, stat)
+        return stat
+    end
+
+    method void AccumulateItemOptions(ItemStruct itemStruct, GearStatStruct outStat)
+        -- Merges one equipped item's options into outStat, in source order.
+        if itemStruct == nil or outStat == nil then
+            return
+        end
+
+        local gearData = itemStruct:GetGearData()
+        if gearData == nil then
+            return
+        end
+
+        self:Accumulate_Base(gearData, outStat)
+        self:Accumulate_Upgrade(itemStruct, gearData, outStat)
+        self:Accumulate_Enhance(itemStruct, gearData, outStat)
+        self:Accumulate_Potential(itemStruct, outStat)
+    end
+
+    method void Accumulate_Base(ItemGearData gearData, GearStatStruct outStat)
+        -- Flat stats authored on the item's master data row (ItemGearDataSet.csv).
+        outStat:AddOption(_GearOptionTypeEnum.Str, gearData.Str)
+        outStat:AddOption(_GearOptionTypeEnum.Dex, gearData.Dex)
+        outStat:AddOption(_GearOptionTypeEnum.Int, gearData.Int)
+        outStat:AddOption(_GearOptionTypeEnum.Luk, gearData.Luk)
+        outStat:AddOption(_GearOptionTypeEnum.Atk, gearData.Atk)
+        outStat:AddOption(_GearOptionTypeEnum.Matk, gearData.Matk)
+    end
+
+    method void Accumulate_Upgrade(ItemStruct itemStruct, ItemGearData gearData, GearStatStruct outStat)
+        -- Scroll upgrades applied to this specific item instance.
+        -- Bonus = the pool's per-upgrade options x how many attempts succeeded.
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil or gearStruct.UpgradeApplied <= 0 then
+            return
+        end
+
+        local upgradeData = _GearUpgradeDataLogic:GetData(gearData:GetOptionPool())
+        if upgradeData == nil then
+            return
+        end
+
+        upgradeData:AccumulateOptions(outStat, gearStruct.UpgradeApplied)
+    end
+
+    method void Accumulate_Enhance(ItemStruct itemStruct, ItemGearData gearData, GearStatStruct outStat)
+        -- Phase 4 seam: star-force style enhancement on this item instance.
+        -- Will read ItemGearStruct.EnhanceLevel and add the cumulative GearEnhanceDataSet rows.
+        -- Note: store the cumulative sum at load time in GearEnhanceDataLogic rather than
+        -- summing rows 1..N on every query, or this becomes the hot path.
+    end
+
+    method void Accumulate_Potential(ItemStruct itemStruct, GearStatStruct outStat)
+        -- Phase 5 seam: rolled potential lines on this item instance.
+        -- Will iterate ItemGearStruct.Potential.Lines and AddOption each (OptionType, Value).
+    end
+
+    method void AccumulateSetOptions(table itemStructList, GearStatStruct outStat)
+        -- Phase 6 seam: set effects. Will count equipped items per SetId, then add every
+        -- GearSetDataSet tier whose RequireCount is satisfied (tiers stack, Maple-style).
+    end
+
+end

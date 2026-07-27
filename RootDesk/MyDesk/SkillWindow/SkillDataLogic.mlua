@@ -1,0 +1,117 @@
+@Logic
+script SkillDataLogic extends DataSetLogic
+
+    -- Loads SkillDataSet. Follows the same shape as JobDataLogic / GearUpgradeDataLogic and
+    -- is registered in DataLoadLogic:LoadDataSet_2.
+    --
+    -- Indexed three ways so the skill window never has to scan the whole table:
+    --   TableData[id]                  -> SkillData
+    --   TierTable[jobCode][tier][slot] -> SkillData
+    --   MaxTier[jobCode]               -> highest tier that has at least one skill
+
+    property table TableData = {}
+
+    property table TierTable = {}
+
+    property table MaxTier = {}
+
+    method boolean Load()
+        -- Reads every row into the three indexes above.
+        if self:IsInit() then
+            return true
+        end
+        self:Inner_Start()
+
+        local tableData = {}
+        local tierTable = {}
+        local maxTier = {}
+        self.TableData = tableData
+        self.TierTable = tierTable
+        self.MaxTier = maxTier
+
+        local dataSet = _DataService:GetTable("SkillDataSet")
+        if dataSet == nil then
+            log_error("SkillDataSet not found.")
+            return false
+        end
+
+        for i, row in ipairs(dataSet:GetAllRow()) do
+            local data = SkillData()
+            if data:Init(row) == false then
+                continue
+            end
+
+            local id = data.Id
+            if tableData[id] ~= nil then
+                log_warning("SkillDataSet LoadData. Already id exists. SkillId : " .. tostring(id))
+                return false
+            end
+            tableData[id] = data
+
+            local jobCode = data.JobCode
+            if tierTable[jobCode] == nil then
+                tierTable[jobCode] = {}
+            end
+            if tierTable[jobCode][data.Tier] == nil then
+                tierTable[jobCode][data.Tier] = {}
+            end
+            tierTable[jobCode][data.Tier][data.Slot] = data
+
+            if maxTier[jobCode] == nil or data.Tier > maxTier[jobCode] then
+                maxTier[jobCode] = data.Tier
+            end
+
+            self:Inner_Wait()
+        end
+
+        log(string.format("[SkillDataLogic] loaded %d skills", _Util:TableLen(tableData)))
+
+        self:Inner_End()
+        return true
+    end
+
+    method SkillData GetData(integer skillId)
+        -- nil when no row carries this id.
+        return self.TableData[skillId]
+    end
+
+    method SkillData GetSkill(integer jobCode, integer tier, integer slot)
+        -- The skill occupying one (tier, slot) cell of the skill window, or nil for an
+        -- empty cell. The window renders empty cells as blanks instead of dummy text.
+        local jobTable = self.TierTable[jobCode]
+        if jobTable == nil then
+            return nil
+        end
+
+        local tierSlots = jobTable[tier]
+        if tierSlots == nil then
+            return nil
+        end
+
+        return tierSlots[slot]
+    end
+
+    method table GetTierSkills(integer jobCode, integer tier)
+        -- slot -> SkillData for one tier. Empty table when the tier has no skills.
+        local jobTable = self.TierTable[jobCode]
+        if jobTable == nil then
+            return {}
+        end
+        return jobTable[tier] or {}
+    end
+
+    method integer GetMaxTier(integer jobCode)
+        -- Highest authored tier for this job; -1 when the job has no skills at all.
+        local tier = self.MaxTier[jobCode]
+        if tier == nil then
+            return -1
+        end
+        return tier
+    end
+
+    method boolean HasAnySkill(integer jobCode)
+        -- Whether this job has any authored skill row.
+        return self.TierTable[jobCode] ~= nil
+    end
+
+end

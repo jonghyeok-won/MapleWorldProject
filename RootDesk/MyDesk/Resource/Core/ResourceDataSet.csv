@@ -1,0 +1,3 @@
+﻿Type,Name,RUID,IsRechargeable,RechargeValue,RechargeInterval,MaxValue,DefaultValue,IsInitialGrant,ResetToMaxOnCreate
+1,Meso,543e1155a44e4793ae0d3bfccf474f06,0,0,0,0,10000,1,0
+2,Dia,6cd3d3db879042a8a934782350355666,0,0,0,0,10000,1,0

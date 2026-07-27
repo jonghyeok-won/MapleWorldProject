@@ -1,0 +1,27 @@
+@Component
+script DropItem extends Component
+
+    -- What a ground drop is worth. Set by whoever spawns it (MonsterRewardLogic).
+    --
+    -- A drop used to carry MesoAmount only, which made "monsters drop equipment" impossible
+    -- without redesigning the drop concept. Meso and item are independent now: a drop may
+    -- carry either, or both.
+
+    @Sync property integer MesoAmount = 0
+
+    -- 0 = this drop carries no item. Otherwise an ItemDataSet row id.
+    @Sync property integer ItemId = 0
+
+    @Sync property integer ItemCount = 1
+
+    method boolean HasMeso()
+        -- Whether picking this up should grant currency.
+        return self.MesoAmount > 0
+    end
+
+    method boolean HasItem()
+        -- Whether picking this up should grant an inventory item.
+        return self.ItemId > 0 and self.ItemCount > 0
+    end
+
+end
