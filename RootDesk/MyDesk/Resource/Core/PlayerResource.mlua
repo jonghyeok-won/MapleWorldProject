@@ -52,11 +52,32 @@ script PlayerResource extends Component
 	end
 
 	@ExecSpace("ServerOnly")
-	method void SaveToDB(table saveData)
+	method void OnSavedToDB(table successKeySet, table contributedKeys)
+		-- Re-dirties this key when storage did not confirm it, so the next flush retries.
+		--
+		-- This component ALREADY cleared IsSaveDB inside SaveToDB, which on its own is the
+		-- data-loss anti-pattern: a PartialFailure left the flag clean and the meso change was
+		-- gone for good. The clear stays where it is, but this callback now puts the flag back
+		-- when the write was not confirmed.
+		local myKey = _ResourceConfig.ResourceDBKey
+
+		if contributedKeys == nil or contributedKeys[myKey] ~= true then
+			return
+		end
+
+		if successKeySet ~= nil and successKeySet[myKey] == true then
+			return
+		end
+
+		self.IsSaveDB = true
+	end
+
+	@ExecSpace("ServerOnly")
+	method void SaveToDB(table saveData, table contributedKeys)
 		if not self.IsSaveDB then
 			return
 		end
-		
+
 		local resourceData = {}
 		
 		-- To prevent cheating via time manipulation, the current server time is always used when saving data to the database.
@@ -80,6 +101,10 @@ script PlayerResource extends Component
 		
 		saveData[_ResourceConfig.ResourceDBKey] = dbString
 		self.IsSaveDB = false
+
+		if contributedKeys ~= nil then
+			contributedKeys[_ResourceConfig.ResourceDBKey] = true
+		end
 	end
 
 	@ExecSpace("ServerOnly")

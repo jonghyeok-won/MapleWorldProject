@@ -14,6 +14,12 @@ script UIWindowId extends Logic
 
     property string Inventory = "inventory"
 
+    -- Equipment window (E). Split out of Inventory in 2026-08: I and E used to open the same
+    -- group, so there was only one id.
+    property string Equip = "equip"
+
     property string WorldMap = "worldmap"
+
+    property string OfflineReward = "offlinereward"
 
 end

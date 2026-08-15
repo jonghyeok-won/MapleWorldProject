@@ -1,11 +1,11 @@
-﻿Id,Name,AvatarRUID,GearCategory,ReqLevel,ReqJob,DefaultGrade,Str,Dex,Int,Luk,Atk,Matk,UpgradeCountMax,OptionPool
-010001,Pensalir Battle Helm,a8f555328bca4745a881a93346b9be38,Cap,,,None,2,0,0,0,0,0,5,
-030001,Pensalir Battle Gloves,acca69e4e49945738b11e61d48261ca7,Glove,,,Rare,0,2,0,0,0,0,5,
-040001,Pensalir Battle Boots,0f1991a4e28549de9ab56a67fbfe531c,Shoes,,,Epic,1,1,0,0,0,0,5,
-050001,Pensalir Battle Cape,33868c96632d490c93136b9adbfd2413,Cape,,,Unique,2,0,0,0,0,0,5,
-020001,Pensalir Battle Mail,8143b856f2f645e299e2a8666be2ae57,Longcoat,,,Legendary,3,1,0,0,0,0,5,
-080001,Meister Battle Shoulder,,Shoulder,,,,2,0,0,0,0,0,5,
-060001,Fafnir Mercy,,OneHandedWeapon,,10,Legendary,0,0,0,0,15,0,7,
-070001,Noble Bladebinder,,SubWeapon,,10,Legendary,0,0,0,0,5,0,7,
-090001,Estella Earrings,0b2cfa2a7e544360a602c07c56ba7fee,EarAccessory,,,,0,1,0,1,0,0,3,
-100001,Guardian Angel Pendant,,Pendant,,,,1,0,0,1,0,0,3,
+Id,Name,AvatarRUID,GearCategory,ReqLevel,ReqJob,DefaultGrade,Str,Dex,Int,Luk,Atk,Matk,UpgradeCountMax,OptionPool,EnhanceMax
+010001,Pensalir Battle Helm,a8f555328bca4745a881a93346b9be38,Cap,,,None,2,0,0,0,0,0,5,,15
+030001,Pensalir Battle Gloves,acca69e4e49945738b11e61d48261ca7,Glove,,,Rare,0,2,0,0,0,0,5,,15
+040001,Pensalir Battle Boots,0f1991a4e28549de9ab56a67fbfe531c,Shoes,,,Epic,1,1,0,0,0,0,5,,15
+050001,Pensalir Battle Cape,33868c96632d490c93136b9adbfd2413,Cape,,,Unique,2,0,0,0,0,0,5,,15
+020001,Pensalir Battle Mail,8143b856f2f645e299e2a8666be2ae57,Longcoat,,,Legendary,3,1,0,0,0,0,5,,15
+080001,Meister Battle Shoulder,,Shoulder,,,,2,0,0,0,0,0,5,,15
+060001,Fafnir Mercy,,OneHandedWeapon,,10,Legendary,0,0,0,0,15,0,7,,15
+070001,Noble Bladebinder,,SubWeapon,,10,Legendary,0,0,0,0,5,0,7,,15
+090001,Estella Earrings,0b2cfa2a7e544360a602c07c56ba7fee,EarAccessory,,,,0,1,0,1,0,0,3,,10
+100001,Guardian Angel Pendant,,Pendant,,,,1,0,0,1,0,0,3,,10

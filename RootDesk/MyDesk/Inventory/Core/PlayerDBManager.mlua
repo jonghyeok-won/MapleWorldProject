@@ -1,6 +1,17 @@
 @Component
 script PlayerDBManager extends Component
 
+	-- Aggregates every persistent player component into ONE BatchGet on login and ONE
+	-- BatchSet per flush. Each data component implements LoadFromDB / OnLoadedDataFromDB /
+	-- SaveToDB / OnSavedToDB.
+	--
+	-- ADDING A NEW PERSISTENT COMPONENT = ADDING ITS NAME TO ONE LIST BELOW.
+	-- The component names used to be spelled out separately in all four phases, so wiring a
+	-- component into three of them and forgetting the fourth compiled fine and lost that
+	-- domain's data with no log line - which is exactly how PlayerStat silently reset every
+	-- session. All four phases now walk the same resolved registry, so that class of bug
+	-- cannot be expressed anymore.
+
 	property integer TimerId = 0
 
 	property boolean IsLoadAttempted = false
@@ -8,112 +19,298 @@ script PlayerDBManager extends Component
 	@TargetUserSync
 	property boolean IsLoadSuccess = false
 
+	-- Auto-save cadence. The published first-party reference uses 300s; the previous 60s here
+	-- meant 5x the DataStorage Credit for the same session, and Credit is billed and can be
+	-- throttled once the budget is exceeded.
+	property integer AutoSavePeriod = 300
+
+	@HideFromInspector property boolean WarnedMissing = false
+
+	-- Set by ResolvePersistentComponents. Non-zero aborts the load - see LoadFromDB.
+	@HideFromInspector property integer MissingRequiredCount = 0
+
+	-- Bounded retry for the initial load. A failed load leaves IsLoadSuccess false, and
+	-- SaveToDB refuses to run while that is false - so without a retry the player would play
+	-- an entire session with every save silently skipped.
+	property integer LoadRetryMax = 3
+
+	property number LoadRetryDelay = 3.0
+
+	@HideFromInspector property integer LoadRetryCount = 0
+
+	method table GetRequiredComponentNames()
+		-- THE REGISTRY (required half). Ordered, not a set: PlayerJob must restore before the
+		-- components that read the active job, and PlayerInventory before anything summing
+		-- equipment. Append new names at the end unless a real ordering need says otherwise.
+		return { "PlayerJob", "PlayerInventory", "PlayerResource", "PlayerStat", "PlayerSkill", "PlayerBossProgress" }
+	end
+
+	method table GetOptionalComponentNames()
+		-- THE REGISTRY (optional half). Optional only because these live on
+		-- DefaultPlayer.model, which is under Global/ and is attached BY HAND in the Maker
+		-- inspector - tooling must not write there. Until that is done they are legitimately
+		-- absent, so a missing one is skipped with one warning rather than taking the whole
+		-- player load down with a nil dereference.
+		return { "PlayerStageProgress", "PlayerSubscription", "PlayerOfflineReward" }
+	end
+
 	@ExecSpace("ServerOnly")
-	method void SaveToDB(boolean isLeaving)
-		if not self.IsLoadSuccess then
+	method table ResolvePersistentComponents()
+		-- Resolves the registry to live components, in registry order. Every persistence phase
+		-- calls this and nothing else, which is what keeps the four phases in step.
+		--
+		-- Required vs optional differ in the failure mode, deliberately:
+		--   required missing -> recorded in MissingRequiredCount, and LoadFromDB refuses to
+		--                       continue. Loading without a domain and then saving would write
+		--                       defaults over that domain's real data.
+		--   optional missing -> warned once, skipped.
+		local resolved = {}
+		local missingRequired = {}
+		local missingOptional = {}
+
+		for _, name in ipairs(self:GetRequiredComponentNames()) do
+			local comp = self.Entity:GetComponent("script." .. name)
+			if isvalid(comp) then
+				table.insert(resolved, comp)
+			else
+				table.insert(missingRequired, name)
+			end
+		end
+
+		for _, name in ipairs(self:GetOptionalComponentNames()) do
+			local comp = self.Entity:GetComponent("script." .. name)
+			if isvalid(comp) then
+				table.insert(resolved, comp)
+			else
+				table.insert(missingOptional, name)
+			end
+		end
+
+		self.MissingRequiredCount = #missingRequired
+		if self.MissingRequiredCount > 0 then
+			log_error(string.format(
+				"[PlayerDBManager] REQUIRED persistent component(s) missing: %s. Load aborted so defaults are not written over real data.",
+				table.concat(missingRequired, ", ")))
+		end
+
+		if #missingOptional > 0 and not self.WarnedMissing then
+			self.WarnedMissing = true
+			log_warning(string.format(
+				"[PlayerDBManager] not attached to DefaultPlayer.model, so their data will NOT persist: %s. Add them in the Maker inspector.",
+				table.concat(missingOptional, ", ")))
+		end
+
+		return resolved
+	end
+
+	@ExecSpace("ServerOnly")
+	method void StampOnlineIfPresent()
+		-- Re-stamps "last seen" for the offline-reward window. No-op until
+		-- PlayerOfflineReward is attached to DefaultPlayer.model.
+		local offline = self.Entity:GetComponent("script.PlayerOfflineReward")
+		if not isvalid(offline) then
 			return
 		end
-		
+		offline:StampOnline()
+	end
+
+	@ExecSpace("ServerOnly")
+	method void SaveToDB(boolean isLeaving)
+		-- isLeaving = true uses the blocking variant (last chance before the session tears
+		-- down); false uses async so the periodic flush never stalls the frame.
+		if not self.IsLoadSuccess then
+			-- Never overwrite real saved data with empty defaults because a timer fired
+			-- before the load finished.
+			return
+		end
+
+		-- saveData is the BatchSet payload. contributedKeys records WHICH components actually
+		-- serialized into this particular save. Both are LOCALS, so a logout save overlapping
+		-- a still-pending periodic save each gets its own pair - a late callback can never
+		-- act on the other save's key set.
 		local saveData = {}
-		-------------------------------------------------------------------
-		local playerEntity = self.Entity
-		playerEntity.PlayerJob:SaveToDB(saveData)
-		playerEntity.PlayerInventory:SaveToDB(saveData)
-		playerEntity.PlayerResource:SaveToDB(saveData)
-		playerEntity.PlayerStat:SaveToDB(saveData)
-		playerEntity.PlayerSkill:SaveToDB(saveData)
-		playerEntity.PlayerBossProgress:SaveToDB(saveData)
-		-------------------------------------------------------------------
-		
+		local contributedKeys = {}
+		for _, comp in ipairs(self:ResolvePersistentComponents()) do
+			comp:SaveToDB(saveData, contributedKeys)
+		end
+
+		-- Every component was clean, so there is nothing to write. Skipping here is what makes
+		-- "unchanged data costs zero Credit" actually true - an empty BatchSet still costs a
+		-- service call.
+		if next(saveData) == nil then
+			return
+		end
+
 		local profileCode = self.Entity.PlayerComponent.ProfileCode
 		local ds = _DataStorageService:GetUserDataStorage(profileCode)
+
+		local attemptedKeys = self:JoinKeys(saveData)
+
 		if isLeaving == true then
-			ds:BatchSetAndWait(saveData)
+			local errorCode, successKeys = ds:BatchSetAndWait(saveData)
+			self:DispatchSaveResult(successKeys, contributedKeys)
+			self:ReportSaveResult(errorCode, attemptedKeys, "logout")
 		else
-			local callback = function(errorCode, values)
-				if errorCode == 0 then
-					return
-				end
-				
-				-- Error handling
+			-- The closure captures THIS call's contributedKeys. Another SaveToDB may start and
+			-- finish before this callback runs; it brings its own set, so neither overwrites
+			-- the other's bookkeeping.
+			local callback = function(errorCode, successKeys)
+				self:DispatchSaveResult(successKeys, contributedKeys)
+				self:ReportSaveResult(errorCode, attemptedKeys, "periodic")
 			end
 			ds:BatchSetAsync(saveData, callback)
 		end
 	end
 
 	@ExecSpace("ServerOnly")
+	method void DispatchSaveResult(any successKeys, table contributedKeys)
+		-- Tells every component whether ITS key was confirmed by storage.
+		--
+		-- successKeys arrives as List<string> (not a Lua table), so it is converted to a set
+		-- here once and every component gets an O(1) lookup instead of re-walking the list.
+		-- A component that did not contribute to this save ignores the call entirely.
+		local successKeySet = {}
+		if successKeys ~= nil then
+			for _, key in ipairs(successKeys:ToTable()) do
+				successKeySet[key] = true
+			end
+		end
+
+		for _, comp in ipairs(self:ResolvePersistentComponents()) do
+			comp:OnSavedToDB(successKeySet, contributedKeys)
+		end
+	end
+
+	method string JoinKeys(table saveData)
+		-- Comma-joined key list for the failure log, built before the call so the message can
+		-- name exactly which domains were in the attempted batch.
+		local keys = {}
+		for key, _ in pairs(saveData) do
+			table.insert(keys, key)
+		end
+		return table.concat(keys, ", ")
+	end
+
+	@ExecSpace("ServerOnly")
+	method void ReportSaveResult(integer errorCode, string attemptedKeys, string phase)
+		-- Surfaces save failures instead of swallowing them.
+		--
+		-- The previous code captured neither return value on the logout path and had an empty
+		-- "-- Error handling" comment on the periodic path, so a PartialFailure or an exhausted
+		-- Credit budget looked exactly like a successful save.
+		--
+		-- The succeeded-key list is deliberately NOT narrowed down here: BatchSet* returns it
+		-- as List<string>, which is not a Lua table, and the exact failed set is only
+		-- actionable once components carry the per-save generation snapshot (the OnSavedToDB
+		-- step, still to be done). Logging the attempted batch is enough to locate the domain.
+		--
+		-- NOTE: this reports only - it does not re-mark anything dirty. A failed key's change
+		-- can still be lost, but it is now visible in the log instead of silent.
+		if errorCode == 0 then
+			return
+		end
+
+		if errorCode == 1000005 then
+			-- ResourceExhausted: the world is over its DataStorage Credit budget. This is a
+			-- cost bug in some call path, not a transient error - it will keep happening.
+			log_error(string.format(
+				"[PlayerDBManager] %s save hit ResourceExhausted (Credit exceeded). Batch keys: %s",
+				phase, attemptedKeys))
+			return
+		end
+
+		if errorCode == 1000006 then
+			log_error(string.format(
+				"[PlayerDBManager] %s save PartialFailure - some keys did not persist. Batch keys: %s",
+				phase, attemptedKeys))
+			return
+		end
+
+		log_error(string.format("[PlayerDBManager] %s save failed. ErrorCode=%d Batch keys: %s",
+			phase, errorCode, attemptedKeys))
+	end
+
+	@ExecSpace("ServerOnly")
 	method boolean LoadFromDB()
 		local playerEntity = self.Entity
 		local profileCode = playerEntity.PlayerComponent.ProfileCode
-		local ds = _DataStorageService:GetUserDataStorage(profileCode)
 		local loadKey = {}
 		local loadedData = {}
-		
-		-------------------------------------------------------------------
-		playerEntity.PlayerJob:LoadFromDB(loadKey)
-		playerEntity.PlayerInventory:LoadFromDB(loadKey)
-		playerEntity.PlayerResource:LoadFromDB(loadKey)
-		playerEntity.PlayerStat:LoadFromDB(loadKey)
-		playerEntity.PlayerSkill:LoadFromDB(loadKey)
-		playerEntity.PlayerBossProgress:LoadFromDB(loadKey)
-		-------------------------------------------------------------------
-		
-		local returnCode, itemPages = ds:BatchGetAndWait(loadKey)
-		if returnCode ~= 0 then
+
+		local components = self:ResolvePersistentComponents()
+		if self.MissingRequiredCount > 0 then
+			-- ResolvePersistentComponents already logged which ones. Returning false here keeps
+			-- IsLoadSuccess false, which keeps saving disabled for the session - the same
+			-- fail-safe the load-retry path relies on.
 			return false
 		end
-		
+
+		for _, comp in ipairs(components) do
+			comp:LoadFromDB(loadKey)
+		end
+
+		if not self:BatchGetAllPages(profileCode, loadKey, loadedData) then
+			return false
+		end
+
+		if not self:OnLoadedDataFromDB(loadedData) then
+			return false
+		end
+
+		return true
+	end
+
+	@ExecSpace("ServerOnly")
+	method boolean BatchGetAllPages(string profileCode, table loadKeys, table outLoadedData)
+		-- Drains every page of a BatchGet.
+		--
+		-- The previous loop called MoveToNextPageAndWait() WITHOUT first calling
+		-- LoadNextPageAndWait(). That skips the page fetch's own error code, so a network or
+		-- storage failure mid-pagination silently produced a short result - the player would
+		-- load with some domains missing and then save that partial state back over the good
+		-- data. With few keys it never paged and the bug stayed invisible.
+		local ds = _DataStorageService:GetUserDataStorage(profileCode)
+
+		local returnCode, itemPages = ds:BatchGetAndWait(loadKeys)
+		if returnCode ~= 0 then
+			log_error(string.format("[PlayerDBManager] BatchGetAndWait failed. ErrorCode=%d", returnCode))
+			return false
+		end
+
 		while true do
 			local datas = itemPages:GetCurrentPageDatas()
 			if datas == nil then
 				break
 			end
-			
-			for i=1, #datas do
-				loadedData[datas[i].KeyInfo.Key] = datas[i]
+
+			for i = 1, #datas do
+				outLoadedData[datas[i].KeyInfo.Key] = datas[i]
 			end
-			
+
 			if itemPages.IsLastPage == true then
 				break
 			end
+
+			local loadErr = itemPages:LoadNextPageAndWait()
+			if loadErr ~= 0 then
+				log_error(string.format("[PlayerDBManager] LoadNextPageAndWait failed. ErrorCode=%d", loadErr))
+				return false
+			end
 			itemPages:MoveToNextPageAndWait()
 		end
-		
-		if not self:OnLoadedDataFromDB(loadedData) then
-			return false
-		end
-		
+
 		return true
 	end
 
 	@ExecSpace("ServerOnly")
 	method boolean OnLoadedDataFromDB(table datas)
-		local playerEntity = self.Entity
-		
-		if not playerEntity.PlayerJob:OnLoadedDataFromDB(datas) then
-			return false
-		end
-		
-		if not playerEntity.PlayerInventory:OnLoadedDataFromDB(datas) then
-			return false
-		end
-
-		if not playerEntity.PlayerResource:OnLoadedDataFromDB(datas) then
-			return false
-		end
-
-		-- PlayerStat was never wired into this batch, so allocated ability points silently
-		-- reset every session. Registered here alongside the new PlayerSkill.
-		if not playerEntity.PlayerStat:OnLoadedDataFromDB(datas) then
-			return false
-		end
-
-		if not playerEntity.PlayerSkill:OnLoadedDataFromDB(datas) then
-			return false
-		end
-
-		if not playerEntity.PlayerBossProgress:OnLoadedDataFromDB(datas) then
-			return false
+		-- Applies the fetched payload in registry order, aborting on the first component that
+		-- reports failure. A partially applied load must not be reported as success, or the next
+		-- save writes that half-state back as if it were real.
+		for _, comp in ipairs(self:ResolvePersistentComponents()) do
+			if not comp:OnLoadedDataFromDB(datas) then
+				return false
+			end
 		end
 
 		return true
@@ -121,41 +318,93 @@ script PlayerDBManager extends Component
 
 	@ExecSpace("Server")
 	method void NotifyWorldDataLoadCompleted()
-		if self.IsLoadAttempted then
+		-- Client tells the server its shared dataset load finished; the server then loads this
+		-- player's own save. Guarded so a duplicate client call cannot start two loads.
+		if self.IsLoadSuccess or self.IsLoadAttempted then
 			return
 		end
 		self.IsLoadAttempted = true
-		
+
+		self:TryLoadWithRetry()
+	end
+
+	@ExecSpace("ServerOnly")
+	method void TryLoadWithRetry()
+		-- A failed load used to be terminal: IsLoadAttempted was set before the attempt and
+		-- never cleared, so nothing could re-enter, IsLoadSuccess stayed false, and every save
+		-- for the rest of the session was skipped without a single log line. Now a failure is
+		-- retried a bounded number of times and is loud when it finally gives up.
 		if not _DataLoadLogic:IsLoadSuccessAndWait(self.Entity) then
+			log_error("[PlayerDBManager] shared dataset load failed - player data not loaded")
+			self.IsLoadAttempted = false
 			return
 		end
-		
-		if not self:LoadFromDB() then
+
+		if self:LoadFromDB() then
+			self.IsLoadSuccess = true
+			self.LoadRetryCount = 0
+			log("[PlayerDBManager] player data loaded")
+
+			-- Settle offline earnings once, now that LastOnlineSec and the stage progress are
+			-- both restored. Must run AFTER the load and BEFORE the first periodic save, which
+			-- is what re-stamps LastOnlineSec.
+			_OfflineRewardLogic:OnPlayerLoaded(self.Entity)
+
+			self:StartAutoSave()
 			return
 		end
-		
-		self.IsLoadSuccess = true
-		
-		-- Database save interval
-		local period = 60
-		
+
+		self.LoadRetryCount += 1
+		if self.LoadRetryCount >= self.LoadRetryMax then
+			log_error(string.format(
+				"[PlayerDBManager] player data load failed %d times - giving up. Saving stays DISABLED for this session to avoid overwriting good data with defaults.",
+				self.LoadRetryCount))
+			self.IsLoadAttempted = false
+			return
+		end
+
+		log_warning(string.format("[PlayerDBManager] load attempt %d failed, retrying in %ss",
+			self.LoadRetryCount, tostring(self.LoadRetryDelay)))
+
+		_TimerService:SetTimerOnce(function()
+			if isvalid(self.Entity) then
+				self:TryLoadWithRetry()
+			end
+		end, self.LoadRetryDelay)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void StartAutoSave()
+		-- Periodic flush. Only started once the load succeeded, so the timer can never fire
+		-- against un-loaded state.
+		if self.TimerId ~= 0 then
+			return
+		end
+
 		local dbfunction = function()
+			-- Re-stamp "last seen" on every flush, not only on a clean logout. A crash or a
+			-- dropped connection would otherwise leave the offline window measured from the
+			-- last graceful exit and pay for time the player was actually online.
+			self:StampOnlineIfPresent()
 			self:SaveToDB(false)
 		end
-		
-		self.TimerId = _TimerService:SetTimerRepeat(dbfunction, period, period)
+
+		self.TimerId = _TimerService:SetTimerRepeat(dbfunction, self.AutoSavePeriod, self.AutoSavePeriod)
 	end
 
 	@ExecSpace("ServerOnly")
 	@EventSender("Service", "UserService")
 	handler HandleUserLeaveEvent(UserLeaveEvent event)
 		local UserId = event.UserId
-		
+
 		if UserId == self.Entity.PlayerComponent.UserId then
-			_TimerService:ClearTimer(self.TimerId)
+			if self.TimerId ~= 0 then
+				_TimerService:ClearTimer(self.TimerId)
+				self.TimerId = 0
+			end
+			self:StampOnlineIfPresent()
 			self:SaveToDB(true)
 		end
 	end
 
 end
-

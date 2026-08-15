@@ -54,16 +54,13 @@ script ItemUseLogic extends Logic
 
         handlers["GainResource"] = function(playerEntity, params)
             -- params[1] = resource type (see ResourceTypeEnum), params[2] = amount.
+            -- Delivery goes through PlayerRewardLogic so a future acquisition-rate bonus or
+            -- reward audit applies to consumables too, not just monster drops.
             local resourceType = math.tointeger(tonumber(params[1])) or 0
             local amount = math.tointeger(tonumber(params[2])) or 0
             if resourceType <= 0 or amount <= 0 then return false end
 
-            local resource = playerEntity.PlayerResource
-            if not isvalid(resource) then return false end
-
-            resource:AddResource(resourceType, amount)
-            log(string.format("[ItemUse] GainResource type=%d amount=%d", resourceType, amount))
-            return true
+            return _PlayerRewardLogic:GrantResource(playerEntity, resourceType, amount, "ItemUse")
         end
 
         handlers["GainExp"] = function(playerEntity, params)
@@ -71,15 +68,7 @@ script ItemUseLogic extends Logic
             local amount = math.tointeger(tonumber(params[1])) or 0
             if amount <= 0 then return false end
 
-            local playerJob = playerEntity.PlayerJob
-            if not isvalid(playerJob) then return false end
-
-            local jobCode = playerJob:GetActiveJob()
-            if jobCode == _PlayerJobCodeEnum.None then return false end
-
-            playerJob:AddExp(jobCode, amount)
-            log(string.format("[ItemUse] GainExp +%d to job %s", amount, tostring(jobCode)))
-            return true
+            return _PlayerRewardLogic:GrantExp(playerEntity, amount, "ItemUse")
         end
 
         log(string.format("[ItemUseLogic] %d usable handlers registered", _Util:TableLen(handlers)))

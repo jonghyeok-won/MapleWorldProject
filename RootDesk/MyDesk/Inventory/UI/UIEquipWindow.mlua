@@ -1,0 +1,194 @@
+@Logic
+script UIEquipWindow extends Logic
+
+    -- The equipment window (E key), split out of the old combined inventory window.
+    --
+    -- I and E used to open the same UIGroup: ui/Inventory.ui held the item grid and the equip
+    -- slots side by side, and InventoryUILogic bound both keys to _UIWindowId.Inventory. They
+    -- are now two independent windows, each its own root UIGroup, so either can be opened,
+    -- fronted and closed without touching the other.
+    --
+    -- This is a @Logic rather than a @Component inside the group: UIManager.Register drops the
+    -- group to Enable=false immediately, and a controller living inside a disabled group never
+    -- gets OnBeginPlay. StatWindow / SkillWindow / WorldMap use the same shape.
+    --
+    -- The heavy lifting still belongs to UIEquippedGearPanel — it owns the slot<->gear mapping
+    -- and the avatar costume. This script only owns the window frame and the four tabs.
+    --
+    -- UUID defaults below are injected by the .ui builder, never drag-bound by hand.
+
+    property Entity equipGroup = "9d98836a-8588-46ec-9085-324f41d29bfb"
+    property ButtonComponent btnClose = "d0ade8d4-7a13-4540-9f4d-8d9154afcb5a"
+
+    property TextGUIRendererComponent textName = "ddf9bfad-30b6-4ac2-89da-8637336b9092"
+    property TextGUIRendererComponent textLevel = "f166ad4f-4c87-498d-a58b-a9ea35a5467e"
+
+    property Entity equipPanel = "3194c698-7497-4923-9ffd-6787ee8707a4"
+    property Entity equipPopupEntity = "0c9546fa-0c77-43c8-a9b0-6f38b7072b39"
+
+    property Entity contentEquip = "31588735-7bb6-4eb1-9045-1b620b968ca5"
+    property Entity contentCash = "6c9afb88-5f1b-42ac-b303-a132ce4556f2"
+    property Entity contentPet = "77a2fcdb-4f71-41c8-ab40-74bfa890c72c"
+    property Entity contentAd = "e1a8c280-02b6-40c3-84ce-2e99978a191a"
+
+    property ButtonComponent tabEquip = "3a5b69e4-47b4-4de7-842a-978d3ad4cd74"
+    property ButtonComponent tabCash = "474f9110-46d4-4db2-937d-8fba73a71a2e"
+    property ButtonComponent tabPet = "4f36c5e1-b194-457b-b531-21fcee0428af"
+    property ButtonComponent tabAd = "1ecb2903-67cc-4da2-bf2d-079df0da8ef5"
+
+    -- 1 = 장비, 2 = 캐시, 3 = 펫, 4 = AD. Only tab 1 is backed by real data; the other three
+    -- are laid out but have no inventory model behind them yet (no pet / android / cash item
+    -- categories exist), so they open as read-only mockups.
+    property integer TabIndex = 1
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        -- Wires the frame, the four tabs, and hands the popup to the slot panel.
+        self.equipPopupEntity.Enable = false
+
+        -- GetComponent(string) is typed as the abstract Component, so both sides need the
+        -- ---@type cast before the assignment type-checks.
+        ---@type UIEquippedGearPanel
+        local gearPanel = self.equipPanel:GetComponent("script.UIEquippedGearPanel")
+        ---@type UIEquipPopup
+        local popup = self.equipPopupEntity:GetComponent("script.UIEquipPopup")
+        if isvalid(gearPanel) then
+            gearPanel.EquipPopup = popup
+        end
+
+        _UIManager:Register(_UIWindowId.Equip, self.equipGroup, {
+            onOpen = function() self:OnOpenRefresh() end,
+        })
+        _UIManager:BindCloseButton(_UIWindowId.Equip, self.btnClose.Entity)
+
+        -- Same guard the inventory key uses: the window reads PlayerInventory, so it must not
+        -- open before this player's initial sync landed.
+        _UIManager:BindToggleKey(_UIWindowId.Equip, KeyboardKey.E, function()
+            local player = _UserService.LocalPlayer
+            if not isvalid(player) then return false end
+            local inven = player.PlayerInventory
+            return isvalid(inven) and inven.InitSyncEnd
+        end)
+
+        _UIManager:Track(_UIWindowId.Equip, self.tabEquip.Entity, ButtonClickEvent, function() self:SelectTab(1) end)
+        _UIManager:Track(_UIWindowId.Equip, self.tabCash.Entity, ButtonClickEvent, function() self:SelectTab(2) end)
+        _UIManager:Track(_UIWindowId.Equip, self.tabPet.Entity, ButtonClickEvent, function() self:SelectTab(3) end)
+        _UIManager:Track(_UIWindowId.Equip, self.tabAd.Entity, ButtonClickEvent, function() self:SelectTab(4) end)
+
+        self:SelectTab(1)
+
+        log("[UIEquipWindow] registered, E bound")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void SelectTab(integer index)
+        -- Shows exactly one content block. Enable (not Visible) is the toggle: a Visible=false
+        -- entity still takes clicks and still runs OnUpdate.
+        self.TabIndex = index
+
+        self.contentEquip.Enable = (index == 1)
+        self.contentCash.Enable = (index == 2)
+        self.contentPet.Enable = (index == 3)
+        self.contentAd.Enable = (index == 4)
+
+        self:PaintTab(self.tabEquip, index == 1)
+        self:PaintTab(self.tabCash, index == 2)
+        self:PaintTab(self.tabPet, index == 3)
+        self:PaintTab(self.tabAd, index == 4)
+    end
+
+    @ExecSpace("ClientOnly")
+    method void PaintTab(ButtonComponent tab, boolean selected)
+        -- Selected tab reads at full brightness, the rest are dimmed.
+        local background = tab.Entity:GetChildByName("Background")
+        if not isvalid(background) then
+            return
+        end
+
+        local renderer = background.SpriteGUIRendererComponent
+        if not isvalid(renderer) then
+            return
+        end
+
+        if selected then
+            renderer.Color = Color(1, 1, 1, 1)
+        else
+            renderer.Color = Color(0.55, 0.55, 0.55, 1)
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnOpenRefresh()
+        -- Repaints name / level and the equipped slots each time the window opens.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then
+            return
+        end
+
+        local playerJob = player.PlayerJob
+        local playerInventory = player.PlayerInventory
+
+        -- CurrentJob is the job TAB being viewed; the inventory window sets it too, so whichever
+        -- window opens first establishes it.
+        if playerInventory.CurrentJob == nil then
+            playerInventory.CurrentJob = _PlayerLookupLogic:GetActiveJob(player)
+        end
+
+        if playerInventory.CurrentJob == _PlayerJobCodeEnum.None then
+            return
+        end
+
+        local jobData = _JobDataLogic:GetData(playerInventory.CurrentJob)
+        if jobData == nil then
+            return
+        end
+
+        self.textName.Text = jobData.Name
+        self.textLevel.Text = tostring(playerJob:GetJobLevel(jobData.Id))
+
+        ---@type UIEquippedGearPanel
+        local gearPanel = self.equipPanel:GetComponent("script.UIEquippedGearPanel")
+        if isvalid(gearPanel) then
+            gearPanel:Update(playerInventory.AttachedNormalGearItems[jobData.Id])
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    method void RefreshEquipped()
+        -- Re-reads the equipped set. Called on attach/detach so the window stays in sync while
+        -- it is open; skipped entirely when it is closed.
+        if self.equipGroup.Enable == false then
+            return
+        end
+
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then
+            return
+        end
+
+        local playerInventory = player.PlayerInventory
+        ---@type UIEquippedGearPanel
+        local gearPanel = self.equipPanel:GetComponent("script.UIEquippedGearPanel")
+        if isvalid(gearPanel) then
+            gearPanel:Update(playerInventory.AttachedNormalGearItems[playerInventory.CurrentJob])
+        end
+    end
+
+    @ExecSpace("ClientOnly")
+    @EventSender("LocalPlayer")
+    handler HandleInvenAttachNormalGearEvent(InvenAttachNormalGearEvent event)
+        self:RefreshEquipped()
+    end
+
+    @ExecSpace("ClientOnly")
+    @EventSender("LocalPlayer")
+    handler HandleInvenDetachNormalGearEvent(InvenDetachNormalGearEvent event)
+        self:RefreshEquipped()
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        _UIManager:ReleaseAll(_UIWindowId.Equip)
+    end
+
+end

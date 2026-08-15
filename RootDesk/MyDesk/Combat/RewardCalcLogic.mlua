@@ -24,27 +24,69 @@ script RewardCalcLogic extends Logic
 
         local roll = self.MesoVarianceMin + _UtilLogic:RandomDouble() * (self.MesoVarianceMax - self.MesoVarianceMin)
         local amount = math.floor(baseMeso * roll + 0.5)
-        amount = self:ApplyMesoRateBonus(amount, killer)
+        amount = self:ApplyMesoRateBonus(amount, killer, false)
         return math.max(1, amount)
     end
 
     @ExecSpace("ServerOnly")
-    method integer ApplyMesoRateBonus(integer amount, Entity killer)
-        -- Seam: future meso-acquisition-rate stat/buff/event. Pass-through for now.
-        return amount
+    method integer ApplyMesoRateBonus(integer amount, Entity killer, boolean isOffline)
+        -- Meso-acquisition-rate bonus. PlayerRateBonus sums every active source (buff potion,
+        -- event, equipment, subscription) into one percentage.
+        --
+        -- This seam is shared: monster drops come through here, and so do offline rewards, so
+        -- a "+50% meso" buff means the same thing in both places without either knowing about
+        -- the other.
+        --
+        -- isOffline = true narrows the sum to PERMANENT sources only. A timed buff cannot be
+        -- honestly credited across an absence it did not survive - see PlayerRateBonus.
+        local pct = self:GetRatePct(killer, "Meso", isOffline)
+        if pct == 0 then
+            return amount
+        end
+        return math.max(1, math.floor(amount * (1 + pct / 100)))
+    end
+
+    @ExecSpace("ServerOnly")
+    method number GetRatePct(Entity playerEntity, string kind, boolean isOffline)
+        -- Reads one acquisition-rate percentage off the player, or 0 when the component is
+        -- absent (NPC killer, entity already destroyed, feature not attached yet).
+        if not isvalid(playerEntity) then
+            return 0
+        end
+
+        ---@type PlayerRateBonus
+        local rateBonus = playerEntity:GetComponent("script.PlayerRateBonus")
+        if not isvalid(rateBonus) then
+            return 0
+        end
+
+        if kind == "Meso" then
+            return rateBonus:GetMesoPct(isOffline)
+        elseif kind == "Exp" then
+            return rateBonus:GetExpPct(isOffline)
+        elseif kind == "Item" then
+            return rateBonus:GetItemPct(isOffline)
+        end
+
+        return 0
     end
 
     @ExecSpace("ServerOnly")
     method integer CalcExpReward(integer baseExp, Entity killer)
         -- Fixed grant (no variance) - only the rate-bonus seam applies.
         if baseExp <= 0 then return 0 end
-        return self:ApplyExpRateBonus(baseExp, killer)
+        return self:ApplyExpRateBonus(baseExp, killer, false)
     end
 
     @ExecSpace("ServerOnly")
-    method integer ApplyExpRateBonus(integer amount, Entity killer)
-        -- Seam: future exp-acquisition-rate stat/buff/event. Pass-through for now.
-        return amount
+    method integer ApplyExpRateBonus(integer amount, Entity killer, boolean isOffline)
+        -- EXP-acquisition-rate bonus. Same shared seam as meso - see ApplyMesoRateBonus,
+        -- including what isOffline narrows.
+        local pct = self:GetRatePct(killer, "Exp", isOffline)
+        if pct == 0 then
+            return amount
+        end
+        return math.max(1, math.floor(amount * (1 + pct / 100)))
     end
 
     @ExecSpace("ServerOnly")
@@ -52,14 +94,23 @@ script RewardCalcLogic extends Logic
         -- dropChancePercent is 0-100. Caller (Monster) already checked DropItemId > 0.
         if dropChancePercent <= 0 then return false end
 
-        local effectiveChance = self:ApplyItemRateBonus(dropChancePercent, killer)
+        local effectiveChance = self:ApplyItemRateBonus(dropChancePercent, killer, false)
         return _UtilLogic:RandomDouble() * 100 < effectiveChance
     end
 
     @ExecSpace("ServerOnly")
-    method number ApplyItemRateBonus(number chancePercent, Entity killer)
-        -- Seam: future item-drop-rate stat/buff/event. Pass-through for now.
-        return chancePercent
+    method number ApplyItemRateBonus(number chancePercent, Entity killer, boolean isOffline)
+        -- Item-drop-rate bonus. Scales the CHANCE, not the amount - a +50% drop rate on a 20%
+        -- item means 30%, and the result is capped at 100 so a large stack of buffs cannot
+        -- make the roll meaningless.
+        --
+        -- isOffline is threaded through for the offline item drops planned in §12-A; today
+        -- nothing calls it with true.
+        local pct = self:GetRatePct(killer, "Item", isOffline)
+        if pct == 0 then
+            return chancePercent
+        end
+        return math.min(100, chancePercent * (1 + pct / 100))
     end
 
 end

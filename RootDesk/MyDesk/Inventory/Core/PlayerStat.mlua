@@ -57,7 +57,11 @@ script PlayerStat extends Component
     end
 
     @ExecSpace("ServerOnly")
-    method void SaveToDB(table saveData)
+    method void SaveToDB(table saveData, table contributedKeys)
+        -- Clears the dirty flag at SERIALIZE time and records that this component took part in
+        -- this particular save. If the batch later comes back without our key, OnSavedToDB
+        -- re-dirties it. See PlayerDBManager for why the flag moves here rather than being
+        -- cleared in the callback.
         if self.IsSaveDB == false then
             return
         end
@@ -70,6 +74,29 @@ script PlayerStat extends Component
             AP = self.AbilityPoints,
         }
         saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        -- Re-dirties this key when storage did not confirm it, so the next flush retries.
+        -- Doing nothing on success is deliberate: a setter that fired during the round trip
+        -- has already set IsSaveDB back to true, and we must not undo that.
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
     end
 
     @ExecSpace("ClientOnly")

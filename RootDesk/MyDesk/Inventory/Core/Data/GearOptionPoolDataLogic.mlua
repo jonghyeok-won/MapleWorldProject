@@ -1,0 +1,149 @@
+@Logic
+script GearOptionPoolDataLogic extends DataSetLogic
+
+	-- Loads GearOptionPoolDataSet - the weighted candidate pools that potential (잠재능력)
+	-- and bonus options (추가옵션) roll from.
+	--
+	-- Indexed as Buckets[kind][pool][grade] -> { Entries = {GearOptionPoolData...}, TotalWeight = n }.
+	-- TotalWeight is summed once at load so a roll is one RandomIntegerRange plus a walk,
+	-- never a re-sum of the pool.
+
+	-- Kind keys. Constants rather than literals so a typo is a nil index at the call site
+	-- instead of an empty pool that silently rolls nothing.
+	property string KindPotential = "Potential"
+
+	property string KindBonus = "Bonus"
+
+	property table Buckets = {}
+
+	method boolean Load()
+		-- Mirrors GearUpgradeDataLogic:Load - registered in DataLoadLogic:LoadDataSet_2.
+		if self:IsInit() then
+			return true
+		end
+		self:Inner_Start()
+
+		local buckets = {}
+		self.Buckets = buckets
+
+		local dataSet = _DataService:GetTable("GearOptionPoolDataSet")
+		if dataSet == nil then
+			log_error("GearOptionPoolDataSet not found.")
+			return false
+		end
+
+		local rowCount = 0
+		for i, row in ipairs(dataSet:GetAllRow()) do
+			local data = GearOptionPoolData()
+			if data:Init(row) then
+				local bucket = self:GetOrCreateBucket(buckets, data.Kind, data.Pool, data.Grade)
+				table.insert(bucket.Entries, data)
+				bucket.TotalWeight = bucket.TotalWeight + data.Weight
+				rowCount += 1
+			end
+
+			self:Inner_Wait()
+		end
+
+		log(string.format("[GearOptionPoolDataLogic] loaded %d option row(s)", rowCount))
+
+		self:Inner_End()
+		return true
+	end
+
+	method table GetOrCreateBucket(table buckets, string kind, string pool, integer grade)
+		-- Walks/creates the kind -> pool -> grade nesting and returns the leaf bucket.
+		if buckets[kind] == nil then
+			buckets[kind] = {}
+		end
+
+		local byPool = buckets[kind]
+		if byPool[pool] == nil then
+			byPool[pool] = {}
+		end
+
+		local byGrade = byPool[pool]
+		if byGrade[grade] == nil then
+			byGrade[grade] = { Entries = {}, TotalWeight = 0 }
+		end
+
+		return byGrade[grade]
+	end
+
+	method table GetBucket(string kind, string pool, integer grade)
+		-- The candidate bucket for one (kind, pool, grade), or nil when nothing is authored.
+		if _Util:IsNilorEmptyString(kind) or _Util:IsNilorEmptyString(pool) then
+			return nil
+		end
+
+		local byPool = self.Buckets[kind]
+		if byPool == nil then
+			return nil
+		end
+
+		local byGrade = byPool[pool]
+		if byGrade == nil then
+			return nil
+		end
+
+		return byGrade[grade]
+	end
+
+	method boolean HasPool(string kind, string pool, integer grade)
+		-- Whether anything can be rolled. Callers use this to reject a re-roll request before
+		-- charging the player.
+		local bucket = self:GetBucket(kind, pool, grade)
+		return bucket ~= nil and bucket.TotalWeight > 0
+	end
+
+	@ExecSpace("ServerOnly")
+	method boolean RollInto(string kind, string pool, integer grade, integer lineCount, GearOptionLinesStruct outLines)
+		-- Rolls `lineCount` weighted lines into outLines and stamps the grade.
+		--
+		-- ServerOnly: the randomness must never happen on a client. Callers are the
+		-- server-authoritative re-roll paths.
+		--
+		-- Lines are drawn WITH replacement - the same option may appear twice, which is how
+		-- MapleStory potential behaves. Deduping would need a per-roll exclusion set and
+		-- changes the odds, so it is deliberately not done here.
+		if outLines == nil or lineCount <= 0 then
+			return false
+		end
+
+		local bucket = self:GetBucket(kind, pool, grade)
+		if bucket == nil or bucket.TotalWeight <= 0 then
+			return false
+		end
+
+		outLines:ClearLines()
+		outLines.Grade = grade
+
+		for i = 1, lineCount do
+			local picked = self:PickEntry(bucket)
+			if picked ~= nil then
+				outLines:AddLine(picked.OptionType, picked:RollValue())
+			end
+		end
+
+		return outLines:GetLineCount() > 0
+	end
+
+	@ExecSpace("ServerOnly")
+	method GearOptionPoolData PickEntry(table bucket)
+		-- Weighted pick: one roll in [1, TotalWeight], then walk the entries subtracting each
+		-- weight. Entry order does not affect the odds.
+		local roll = _UtilLogic:RandomIntegerRange(1, bucket.TotalWeight)
+
+		for _, entry in ipairs(bucket.Entries) do
+			roll -= entry.Weight
+			if roll <= 0 then
+				return entry
+			end
+		end
+
+		-- Only reachable if TotalWeight drifted out of sync with Entries; fall back to the
+		-- last entry rather than returning nil and silently dropping a line.
+		return bucket.Entries[#bucket.Entries]
+	end
+
+end

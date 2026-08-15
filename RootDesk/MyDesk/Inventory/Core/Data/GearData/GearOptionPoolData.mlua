@@ -1,0 +1,82 @@
+@Struct
+script GearOptionPoolData
+
+	-- One candidate line in a rolled-option pool: "for this Kind + Pool + Grade, option X with
+	-- a value somewhere in [MinValue, MaxValue], picked with this Weight".
+	--
+	-- Kind separates potential (잠재능력) from bonus options (추가옵션) inside ONE dataset,
+	-- so a third rolled-line system later is new CSV rows and nothing else. Both kinds share
+	-- this struct, GearOptionLinesStruct, and the roll code.
+
+	property string Kind = ""
+
+	property string Pool = ""
+
+	property integer Grade = 0
+
+	property integer OptionType = 0
+
+	property number MinValue = 0
+
+	property number MaxValue = 0
+
+	property integer Weight = 0
+
+	method boolean Init(any dataRow)
+		-- Parses one CSV row. Returns false for an unusable row so the loader can skip it
+		-- without aborting the whole dataset.
+		---@type UserDataRow
+		local row = dataRow
+
+		self.Kind = row:GetItem("Kind")
+		if _Util:IsNilorEmptyString(self.Kind) then
+			log_warning("GearOptionPoolDataSet row has no Kind. Skipping.")
+			return false
+		end
+
+		self.Pool = row:GetItem("Pool")
+		if _Util:IsNilorEmptyString(self.Pool) then
+			log_warning("GearOptionPoolDataSet row has no Pool. Skipping.")
+			return false
+		end
+
+		self.Grade = _GearGradeEnum:StrToEnum(row:GetItem("Grade"))
+
+		local typeStr = row:GetItem("OptionType")
+		self.OptionType = _GearOptionTypeEnum:ToInt(typeStr)
+		if self.OptionType == _GearOptionTypeEnum.None then
+			log_warning(string.format("GearOptionPoolDataSet unknown OptionType '%s' (kind=%s pool=%s). Skipping.",
+				tostring(typeStr), self.Kind, self.Pool))
+			return false
+		end
+
+		self.MinValue = tonumber(row:GetItem("MinValue")) or 0
+		self.MaxValue = tonumber(row:GetItem("MaxValue")) or 0
+		if self.MaxValue < self.MinValue then
+			-- Authoring slip: swap rather than roll an empty range.
+			local swap = self.MinValue
+			self.MinValue = self.MaxValue
+			self.MaxValue = swap
+		end
+
+		self.Weight = math.tointeger(tonumber(row:GetItem("Weight"))) or 0
+		if self.Weight <= 0 then
+			log_warning(string.format("GearOptionPoolDataSet row has Weight <= 0 (kind=%s pool=%s). Skipping.",
+				self.Kind, self.Pool))
+			return false
+		end
+
+		return true
+	end
+
+	method number RollValue()
+		-- Picks the concrete value for one rolled line. Integer range so tooltips stay clean;
+		-- authoring a fractional option would need a separate column, not a silent float here.
+		if self.MaxValue <= self.MinValue then
+			return self.MinValue
+		end
+
+		return _UtilLogic:RandomIntegerRange(math.floor(self.MinValue), math.floor(self.MaxValue))
+	end
+
+end

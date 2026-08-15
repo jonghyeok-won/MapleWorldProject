@@ -68,7 +68,7 @@ script DropPickupLogic extends Logic
                 local dx = dpos.x - playerPos.x
                 local dy = dpos.y - playerPos.y
                 if (dx * dx + dy * dy) <= radiusSq then
-                    if self:GrantDrop(player, senderUserId, d.Entity) then
+                    if self:GrantDrop(player, d.Entity) then
                         pickedCount += 1
                     end
                 end
@@ -85,7 +85,7 @@ script DropPickupLogic extends Logic
     end
 
     @ExecSpace("ServerOnly")
-    method boolean GrantDrop(Entity player, string forUserId, Entity dropEntity)
+    method boolean GrantDrop(Entity player, Entity dropEntity)
         -- Grants one drop's contents. Returns false (leaving the drop on the ground) when
         -- nothing could be granted.
         if not isvalid(dropEntity) then return false end
@@ -101,46 +101,24 @@ script DropPickupLogic extends Logic
         -- pay out the same meso twice - the previous code left MesoAmount intact on the
         -- surviving drop and duplicated it on every subsequent Z press.
         if drop:HasMeso() then
-            local resource = player.PlayerResource
-            if isvalid(resource) then
-                resource:AddResource(_ResourceTypeEnum.Meso, drop.MesoAmount)
-                log(string.format("Pickup: meso=%s", tostring(drop.MesoAmount)))
+            if _PlayerRewardLogic:GrantResource(player, _ResourceTypeEnum.Meso, drop.MesoAmount, "DropPickup") then
                 drop.MesoAmount = 0
                 grantedAnything = true
             end
         end
 
         if drop:HasItem() then
-            if not self:GrantItem(forUserId, drop.ItemId, drop.ItemCount) then
+            if not _PlayerRewardLogic:GrantItem(player, drop.ItemId, drop.ItemCount, "DropPickup") then
                 -- Inventory full / invalid item: keep the drop so the reward is not silently
                 -- destroyed. Any meso it carried has already been paid out and cleared.
                 return grantedAnything
             end
-            log(string.format("Pickup: itemId=%s x%s", tostring(drop.ItemId), tostring(drop.ItemCount)))
             grantedAnything = true
         end
 
         if not grantedAnything then return false end
 
         dropEntity:Destroy()
-        return true
-    end
-
-    @ExecSpace("ServerOnly")
-    method boolean GrantItem(string forUserId, integer itemId, integer itemCount)
-        -- Adds one item stack to the picking player's inventory through the normal factory,
-        -- so capacity / stacking / expiry rules all still apply.
-        local createParam = ItemCreateParamStruct()
-        createParam:Set(itemId, itemCount, nil)
-
-        local resultStruct = ItemCreateResultStruct()
-        local errorCode = _ItemFactoryLogic:TryAddItem(forUserId, createParam, resultStruct)
-        if errorCode ~= _ErrorCodeEnum.Success then
-            log_warning(string.format("Pickup: item grant failed. itemId=%s code=%s",
-                tostring(itemId), tostring(errorCode)))
-            return false
-        end
-
         return true
     end
 

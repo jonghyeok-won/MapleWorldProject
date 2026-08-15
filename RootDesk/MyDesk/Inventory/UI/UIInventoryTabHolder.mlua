@@ -21,12 +21,19 @@ script UIInventoryTabHolder extends Component
 	method void OnBeginPlay()
 		local children = self.Entity.Children
 		
+		-- MapleStory's inventory tabs. 설치 / 기타 / 캐시 have no backing item category yet
+		-- (ItemCategoryEnum only knows Gear and Usable), so they are laid out and clickable but
+		-- always resolve to an empty list. Giving each its own filter now means adding the
+		-- category later is a one-line change here, not a re-layout.
+		-- These strings are the visible tab labels: UIInventoryTab:Initalize writes them straight
+		-- into the tab's UIText. Nothing keys off them, so they can be localized freely - only
+		-- the COUNT has to stay equal to the number of TabHolder children.
 		self.TabNames = {
-			"All",
-			"Weapon",
-			"Armor",
-			"Acc",
-			"etc",
+			"장비",
+			"소비",
+			"설치",
+			"기타",
+			"캐시",
 		}
 		
 		for i, child in ipairs(children) do
@@ -42,69 +49,44 @@ script UIInventoryTabHolder extends Component
 
 	@ExecSpace("ClientOnly")
 	method void SetCachingItemsFunctions()
+		-- 장비: anything that carries gear data.
 		---@param itemData ItemData
 		---@return integer
-		local function IsAll(itemData)
-			return self.InsertFunc_MatchAndKeepSearch
-		end
-		
-		---@param itemData ItemData
-		---@return integer
-		local function IsWeapon(itemData)
-			local itemGearData = itemData:GetGearData()
-			if itemGearData == nil then
-				return self.InsertFunc_NotMatch
-			end
-			
-			if _GearCategoryEnum:IsWeapon(itemGearData.GearCategory) then
+		local function IsGear(itemData)
+			if itemData:GetGearData() ~= nil then
 				return self.InsertFunc_MatchAndStop
 			end
-			
+
 			return self.InsertFunc_NotMatch
 		end
-		
+
+		-- 소비: everything that is not gear. Once 설치/기타 gain real categories this narrows to
+		-- ItemCategoryEnum.Usable and the leftovers move to their own tabs.
 		---@param itemData ItemData
 		---@return integer
-		local function IsArmor(itemData)	
-			local itemGearData = itemData:GetGearData()
-			if itemGearData == nil then
-				return self.InsertFunc_NotMatch
-			end
-			
-			if _GearCategoryEnum:IsArmor(itemGearData.GearCategory) then
-				return self.InsertFunc_MatchAndStop
-			end
-		end
-		
-		---@param itemData ItemData
-		---@return integer
-		local function IsAcc(itemData)
-			local itemGearData = itemData:GetGearData()
-			if itemGearData == nil then
-				return self.InsertFunc_NotMatch
-			end
-			
-			if _GearCategoryEnum:IsAccessory(itemGearData.GearCategory) then
-				return self.InsertFunc_MatchAndStop
-			end
-		end
-		
-		---@param itemData ItemData
-		---@return integer
-		local function IsNotGear(itemData)
+		local function IsUsable(itemData)
 			if itemData:GetGearData() == nil then
 				return self.InsertFunc_MatchAndStop
 			end
-			
+
 			return self.InsertFunc_NotMatch
 		end
-		
+
+		-- 설치 / 기타 / 캐시: no category exists for these yet, so they never match. They are
+		-- real filter slots rather than a hardcoded "empty tab" branch, so wiring them up later
+		-- means replacing the body and nothing else.
+		---@param itemData ItemData
+		---@return integer
+		local function MatchNothing(itemData)
+			return self.InsertFunc_NotMatch
+		end
+
 		self.InsertFunctions = {
-			IsAll,
-			IsWeapon,
-			IsArmor,
-			IsAcc,
-			IsNotGear
+			IsGear,
+			IsUsable,
+			MatchNothing,
+			MatchNothing,
+			MatchNothing
 		}
 	end
 

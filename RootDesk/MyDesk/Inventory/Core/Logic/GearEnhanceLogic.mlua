@@ -1,0 +1,243 @@
+@Logic
+script GearEnhanceLogic extends Logic
+
+    -- Server-authoritative star-force enhancement.
+    --
+    -- Same shape as GearUpgradeLogic on purpose: client sends a request, the server resolves
+    -- the player from senderUserId, charges, rolls, mutates, and mirrors the result back.
+    -- Never move the roll client-side.
+    --
+    -- Outcome of one attempt, all driven by the GearEnhanceDataSet row for the NEXT level:
+    --   success            EnhanceLevel += 1
+    --   fail + destroy     the item is deleted
+    --   fail + downgrade   EnhanceLevel -= 1 (never below 0)
+    --   fail               EnhanceLevel unchanged
+    -- Meso is charged before the roll, so a failure still costs.
+
+    -- Whether the item must be unequipped to enhance.
+    --
+    -- Keep this true: a destroy outcome deletes the item, and deleting one that is still
+    -- referenced by PlayerInventory.AttachedNormalGearItems leaves the equipment list
+    -- pointing at an item that no longer exists. Allowing enhancement while equipped needs a
+    -- detach-before-destroy step first.
+    property boolean RequireUnequipped = true
+
+    @ExecSpace("Server")
+    method void RequestEnhanceGear(string guid)
+        -- Client entry point. senderUserId is assigned by the server and cannot be forged, so
+        -- a client can only ever enhance its own item.
+        local user = _UserService:GetUserEntityByUserId(senderUserId)
+        if not isvalid(user) then
+            return
+        end
+
+        local errorCode = self:EnhanceGear(user, guid)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            _ErrorCodeEnum:ErrorLogInServer(senderUserId, errorCode, " GearEnhanceLogic")
+            self:SendEnhanceErrorToClient(errorCode, senderUserId)
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer EnhanceGear(Entity playerEntity, string guid)
+        -- Runs one enhancement attempt. Success here means the attempt was RESOLVED, not that
+        -- the star was gained - check the isSuccess flag mirrored to the client for that.
+        local inven = playerEntity.PlayerInventory
+        if not isvalid(inven) then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return _ErrorCodeEnum.Item_CannotFind
+        end
+
+        if itemStruct.Lock then
+            return _ErrorCodeEnum.Item_Locked
+        end
+
+        if self.RequireUnequipped and itemStruct:IsAttached() then
+            return _ErrorCodeEnum.Item_Attached
+        end
+
+        local gearData = itemStruct:GetGearData()
+        if gearData == nil then
+            return _ErrorCodeEnum.Item_InvalidCategory
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return _ErrorCodeEnum.Item_InvalidGearStruct
+        end
+
+        local pool = gearData:GetOptionPool()
+        local nextLevel = gearStruct.EnhanceLevel + 1
+
+        -- Two independent ceilings: what this item allows, and what the table authors.
+        if gearData.EnhanceMax > 0 and nextLevel > gearData.EnhanceMax then
+            return _ErrorCodeEnum.Item_LackCount
+        end
+
+        ---@type GearEnhanceData
+        local stepData = _GearEnhanceDataLogic:GetStepData(pool, nextLevel)
+        if stepData == nil then
+            return _ErrorCodeEnum.Item_InvalidData
+        end
+
+        -- Charge before rolling. Consume is an atomic check-and-subtract, so this both
+        -- validates the balance and takes the meso in one step.
+        local resource = self:GetMesoResource(playerEntity)
+        if resource == nil then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        if stepData.Cost > 0 and not resource:Consume(stepData.Cost) then
+            return _ErrorCodeEnum.Item_LackCount
+        end
+
+        local roll = _UtilLogic:RandomIntegerRange(1, 100)
+        local isSuccess = roll <= stepData.SuccessRate
+        local isDestroyed = false
+        local isDowngraded = false
+
+        if isSuccess then
+            gearStruct.EnhanceLevel = nextLevel
+        else
+            -- Destroy is rolled first: an item that shatters cannot also drop a level.
+            if stepData.DestroyRate > 0 and _UtilLogic:RandomIntegerRange(1, 100) <= stepData.DestroyRate then
+                isDestroyed = true
+            elseif stepData.DowngradeRate > 0 and _UtilLogic:RandomIntegerRange(1, 100) <= stepData.DowngradeRate then
+                isDowngraded = true
+                gearStruct.EnhanceLevel = math.max(0, gearStruct.EnhanceLevel - 1)
+            end
+        end
+
+        log(string.format("[GearEnhance] guid=%s pool=%s next=%d roll=%d rate=%d success=%s destroyed=%s downgraded=%s level=%d",
+            guid, pool, nextLevel, roll, stepData.SuccessRate,
+            tostring(isSuccess), tostring(isDestroyed), tostring(isDowngraded), gearStruct.EnhanceLevel))
+
+        if isDestroyed then
+            local deleteResult = self:DestroyItem(playerEntity, guid)
+            if deleteResult ~= _ErrorCodeEnum.Success then
+                -- The roll said destroy but the item could not be removed. Leaving it alive is
+                -- the safe outcome: the player keeps the item and only loses the meso.
+                log_error("[GearEnhance] destroy failed, item kept. code=" .. tostring(deleteResult))
+                isDestroyed = false
+            end
+        end
+
+        inven.IsSaveDB = true
+
+        -- The item's options changed, so any cached equipment total is stale.
+        inven:NotifyGearChanged(0)
+
+        self:SyncEnhanceResultToClient(guid, gearStruct.EnhanceLevel, isSuccess, isDestroyed, isDowngraded,
+            playerEntity.PlayerComponent.UserId)
+
+        return _ErrorCodeEnum.Success
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer DestroyItem(Entity playerEntity, string guid)
+        -- Removes a shattered item through the normal factory so inventory bookkeeping and
+        -- client sync events happen exactly as they do for any other deletion.
+        local deleteParam = ItemDeleteParamStruct()
+        deleteParam.ItemGUID = guid
+        deleteParam.ItemCount = 1
+
+        local resultStruct = ItemDeleteResultStruct()
+        return _ItemFactoryLogic:TryDeleteItem(playerEntity.PlayerComponent.UserId, deleteParam, resultStruct)
+    end
+
+    @ExecSpace("ServerOnly")
+    method ResourceBase GetMesoResource(Entity playerEntity)
+        -- The player's meso resource, or nil when the resource component is not ready.
+        local playerResource = playerEntity.PlayerResource
+        if not isvalid(playerResource) then
+            return nil
+        end
+
+        return playerResource:GetResource(_ResourceTypeEnum.Meso)
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer GetNextEnhanceCost(Entity playerEntity, string guid)
+        -- Meso cost of the next attempt, or -1 when the item cannot be enhanced further.
+        -- Lets the UI show the price without duplicating the ceiling rules.
+        local inven = playerEntity.PlayerInventory
+        if not isvalid(inven) then
+            return -1
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return -1
+        end
+
+        local gearData = itemStruct:GetGearData()
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearData == nil or gearStruct == nil then
+            return -1
+        end
+
+        local nextLevel = gearStruct.EnhanceLevel + 1
+        if gearData.EnhanceMax > 0 and nextLevel > gearData.EnhanceMax then
+            return -1
+        end
+
+        ---@type GearEnhanceData
+        local stepData = _GearEnhanceDataLogic:GetStepData(gearData:GetOptionPool(), nextLevel)
+        if stepData == nil then
+            return -1
+        end
+
+        return stepData.Cost
+    end
+
+    @ExecSpace("Client")
+    method void SyncEnhanceResultToClient(string guid, integer enhanceLevel, boolean isSuccess,
+        boolean isDestroyed, boolean isDowngraded)
+        -- Mirrors the server result onto the client's own copy, then refreshes the inventory
+        -- UI and the cached stat total.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then
+            return
+        end
+
+        local inven = player.PlayerInventory
+        if not isvalid(inven) then
+            return
+        end
+
+        -- A destroyed item is removed by the factory's own sync path, so there is nothing left
+        -- to mirror here.
+        if not isDestroyed then
+            ---@type ItemStruct
+            local itemStruct = inven.Items[guid]
+            if itemStruct ~= nil then
+                local gearStruct = itemStruct:GetGearStruct()
+                if gearStruct ~= nil then
+                    gearStruct.EnhanceLevel = enhanceLevel
+                end
+            end
+
+            local modifiedEvt = InvenItemModifiedEvent()
+            modifiedEvt.GUIDs = { guid }
+            player:SendEvent(modifiedEvt)
+        end
+
+        inven:NotifyGearChanged(0)
+
+        log(string.format("[GearEnhance] client result: level=%d success=%s destroyed=%s downgraded=%s",
+            enhanceLevel, tostring(isSuccess), tostring(isDestroyed), tostring(isDowngraded)))
+    end
+
+    @ExecSpace("Client")
+    method void SendEnhanceErrorToClient(integer errorCode)
+        -- Surfaces a rejected request to the requesting player.
+        _ErrorCodeEnum:ShowErrorMsg(errorCode)
+    end
+
+end

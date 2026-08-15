@@ -1,0 +1,248 @@
+@Logic
+script OfflineRewardLogic extends Logic
+
+    -- Offline (idle) rewards.
+    --
+    -- Rule, as designed:
+    --   * settle from the LAST TIME THE PLAYER WAS ONLINE, capped at MaxOfflineHours
+    --   * the yield rate is the player's HIGHEST REACHED STAGE, per hour, from StageDataSet
+    --     (that row is the hands-on farming baseline, so stages stay balanced in one place)
+    --   * subscribed players get SubscribedRate of that baseline, everyone else UnsubscribedRate
+    --   * meso/EXP acquisition buffs then apply, through the SAME RewardCalcLogic seams that
+    --     monster kills use - so "+50% EXP" means one thing in the whole game
+    --   * the result is stored as PENDING and only handed over when the player presses claim
+    --
+    -- Everything is ServerOnly except the claim request, which is the one thing a client is
+    -- allowed to ask for - and even that only grants what the server already computed at login.
+
+    -- Fraction of hands-on income earned while offline.
+    property number SubscribedRate = 0.7
+
+    property number UnsubscribedRate = 0.5
+
+    -- Longest offline stretch that pays out. Time beyond this is not banked.
+    property number MaxOfflineHours = 24
+
+    -- Below this, do not bother showing a claim window.
+    property integer MinOfflineSeconds = 60
+
+    @ExecSpace("ServerOnly")
+    method void OnPlayerLoaded(Entity playerEntity)
+        -- Called once, after this player's save data finished loading. Computes what they
+        -- earned while away and parks it as pending.
+        if not isvalid(playerEntity) then
+            return
+        end
+
+        ---@type PlayerOfflineReward
+        local offline = playerEntity:GetComponent("script.PlayerOfflineReward")
+        if not isvalid(offline) then
+            return
+        end
+
+        -- An unclaimed reward is added to, never replaced or skipped. The old rule returned
+        -- early here, which meant the entire absence since the last session was discarded for
+        -- anyone who had not pressed claim yet - postponing the claim silently cost them
+        -- everything earned in the meantime. AddPending handles the merge.
+        local elapsed = self:GetOfflineSeconds(offline)
+        if elapsed < self.MinOfflineSeconds then
+            offline:StampOnline()
+            return
+        end
+
+        local stageId = self:GetRewardStageId(playerEntity)
+        ---@type StageData
+        local stageData = _StageDataLogic:GetBestAvailableData(stageId)
+        if stageData == nil then
+            log_warning("[OfflineReward] no stage row available - skipping")
+            offline:StampOnline()
+            return
+        end
+
+        local subscribed = self:IsSubscribed(playerEntity)
+        local rate = self:GetRate(subscribed)
+
+        -- Baseline yield, then the offline fraction, then the shared acquisition-rate buffs.
+        --
+        -- The baseline comes from StageFarmRateLogic, which counts the spawn points actually
+        -- placed on the stage's map and multiplies by each monster's own respawn rate and
+        -- rewards. It is NOT read off StageDataSet anymore - that column is only an override for
+        -- stages the map cannot answer for. So hunting and idling now read the same numbers, and
+        -- retuning a monster moves both at once instead of drifting apart.
+        -- Divide by 60 LAST. Writing it as (perMin * (elapsed / 60)) first computes a repeating
+        -- binary fraction for the minutes, so an amount that is mathematically a whole number
+        -- lands microscopically below it and math.floor drops a unit - 262s at 1200/min paid
+        -- 2619 instead of 2620. Keeping the division to the end makes the common case exact.
+        local perMin = _StageFarmRateLogic:GetEffectivePerMinute(stageData.StageId)
+        local expAmount = math.floor(perMin.Exp * elapsed * rate / 60)
+        local mesoAmount = math.floor(perMin.Meso * elapsed * rate / 60)
+
+        -- isOffline = true: only PERMANENT rate sources (equipment options, subscription)
+        -- count here. A timed potion that expired hours into the absence must not be paid out
+        -- across the whole stretch - see PlayerRateBonus.
+        expAmount = _RewardCalcLogic:ApplyExpRateBonus(expAmount, playerEntity, true)
+        mesoAmount = _RewardCalcLogic:ApplyMesoRateBonus(mesoAmount, playerEntity, true)
+
+        offline:AddPending(expAmount, mesoAmount, elapsed, stageData.StageId, subscribed)
+        offline:StampOnline()
+
+        -- Both numbers are logged: what THIS stretch earned, and the pending total after the
+        -- merge. They differ exactly when an older unclaimed reward was still sitting there,
+        -- which is the case the accumulate rule exists for - and the total is what the claim
+        -- window will show.
+        -- The rate source is logged too: "counted" means the number came from the monsters on
+        -- the map, "override" means StageDataSet pinned it. When a payout looks wrong, that word
+        -- says which of the two to go read.
+        log(string.format("[OfflineReward] %s away %ds at stage %s (%s, x%.2f) base/min exp=%.1f(%s) meso=%.1f(%s) spawns=%d -> exp=%d meso=%d | pending total exp=%d meso=%d over %ds",
+            playerEntity.Name, elapsed, _StageLogic:Format(stageData.StageId),
+            subscribed and "subscribed" or "free", rate,
+            perMin.Exp, perMin.ExpSource, perMin.Meso, perMin.MesoSource, perMin.SpawnCount,
+            expAmount, mesoAmount,
+            offline.PendingExp, offline.PendingMeso, offline.PendingSeconds))
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer GetOfflineSeconds(any offlineRecord)
+        -- Elapsed time since the player was last seen, clamped to the cap.
+        --
+        -- A first-ever login has LastOnlineSec = 0; that must not be read as "offline since
+        -- 1970" and pay a full 24 hours.
+        --
+        -- The parameter is 'any' because a user @Component type in a method signature is
+        -- rejected by the compiler (LEA-1118 / LEA-4002); the ---@type below restores the
+        -- editor typing without it.
+        ---@type PlayerOfflineReward
+        local offline = offlineRecord
+
+        if offline.LastOnlineSec <= 0 then
+            return 0
+        end
+
+        local nowSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+        local elapsed = nowSec - offline.LastOnlineSec
+        if elapsed <= 0 then
+            return 0
+        end
+
+        local cap = math.floor(self.MaxOfflineHours * 3600)
+        if elapsed > cap then
+            return cap
+        end
+
+        return elapsed
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer GetRewardStageId(Entity playerEntity)
+        -- Highest stage the player has reached. Falls back to the first stage so a player
+        -- without the progress component still gets the baseline rather than nothing.
+        ---@type PlayerStageProgress
+        local progress = playerEntity:GetComponent("script.PlayerStageProgress")
+        if not isvalid(progress) then
+            return _StageLogic:Pack(1, 1)
+        end
+
+        local stageId = progress:GetMaxStageId()
+        if stageId <= 0 then
+            return _StageLogic:Pack(1, 1)
+        end
+
+        return stageId
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean IsSubscribed(Entity playerEntity)
+        -- Single point where the paid subscription is consulted. Returns false for everyone
+        -- today because PlayerSubscription.Activate is not called by anything yet - wiring the
+        -- real purchase flow does not require touching this method.
+        ---@type PlayerSubscription
+        local sub = playerEntity:GetComponent("script.PlayerSubscription")
+        if not isvalid(sub) then
+            return false
+        end
+        return sub:IsActive()
+    end
+
+    method number GetRate(boolean subscribed)
+        if subscribed then
+            return self.SubscribedRate
+        end
+        return self.UnsubscribedRate
+    end
+
+    @ExecSpace("Server")
+    method void RequestClaim()
+        -- The client pressed "claim". senderUserId is server-assigned, so a player can only
+        -- ever claim their own pending reward - and only the amount the server banked at login.
+        local user = _UserService:GetUserEntityByUserId(senderUserId)
+        if not isvalid(user) then
+            return
+        end
+
+        self:ClaimFor(user)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean ClaimFor(Entity playerEntity)
+        -- Hands the pending reward over and clears it. Returns false when there was nothing to
+        -- claim or the grant failed.
+        ---@type PlayerOfflineReward
+        local offline = playerEntity:GetComponent("script.PlayerOfflineReward")
+        if not isvalid(offline) or not offline:HasPending() then
+            return false
+        end
+
+        -- Snapshot before clearing: the log below must report what was actually handed over,
+        -- and reading offline.PendingMeso after ClearPending printed a misleading "meso=0".
+        local expAmount = offline.PendingExp
+        local mesoAmount = offline.PendingMeso
+
+        local bundle = {
+            Exp = expAmount,
+            Resources = { [_ResourceTypeEnum.Meso] = mesoAmount },
+        }
+
+        -- GrantBundle is deliberately not all-or-nothing: EXP can legitimately fail at max
+        -- level while the meso still belongs to the player. The reward is cleared either way,
+        -- because what could be delivered was delivered - re-offering it would let a max-level
+        -- player farm the window.
+        --
+        -- The return value must still be READ: a false here means some part did not land, and
+        -- since the record is cleared regardless, an unlogged false is a silently lost reward.
+        -- Max-level EXP is the one benign cause, so the warning names the amounts to make the
+        -- two cases distinguishable in the log.
+        local granted = _PlayerRewardLogic:GrantBundle(playerEntity, bundle, "OfflineReward")
+        offline:ClearPending()
+
+        if not granted then
+            log_warning(string.format(
+                "[OfflineReward] %s: part of the claim was NOT delivered (exp=%d meso=%d) - the pending record was cleared anyway. Benign at max level; otherwise check the [PlayerReward] lines above.",
+                playerEntity.Name, expAmount, mesoAmount))
+        end
+
+        log(string.format("[OfflineReward] %s claimed exp=%d meso=%d",
+            playerEntity.Name, expAmount, mesoAmount))
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method table GetPendingInfo(Entity playerEntity)
+        -- Everything the claim window needs to draw itself. Returns nil when there is nothing
+        -- pending, which is also the signal not to open the window at all.
+        ---@type PlayerOfflineReward
+        local offline = playerEntity:GetComponent("script.PlayerOfflineReward")
+        if not isvalid(offline) or not offline:HasPending() then
+            return nil
+        end
+
+        return {
+            Exp = offline.PendingExp,
+            Meso = offline.PendingMeso,
+            Seconds = offline.PendingSeconds,
+            StageText = _StageLogic:Format(offline.PendingStageId),
+            Subscribed = offline.PendingSubscribed,
+            RatePercent = math.floor(self:GetRate(offline.PendingSubscribed) * 100),
+        }
+    end
+
+end

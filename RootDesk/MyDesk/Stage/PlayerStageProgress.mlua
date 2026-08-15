@@ -1,0 +1,132 @@
+@Component
+script PlayerStageProgress extends Component
+
+    -- How far this player has gotten. MaxStageId is the input to offline rewards, so it is
+    -- server-authoritative and persisted.
+    --
+    -- Stages are packed integers (see StageLogic), which is what makes "highest reached" a
+    -- plain max instead of a chapter-then-sub comparison - and what lets 2-1 outrank 1-9
+    -- without any special handling.
+
+    @TargetUserSync property integer MaxStageId = 0
+
+    @TargetUserSync property integer CurrentStageId = 0
+
+    property string DataStorageKey = "PlayerStage"
+
+    property boolean IsSaveDB = false
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            local dbTable = _HttpService:JSONDecode(storageData.Value)
+            self.MaxStageId = math.tointeger(tonumber(dbTable["Max"])) or 0
+            self.CurrentStageId = math.tointeger(tonumber(dbTable["Cur"])) or 0
+        end
+
+        -- A brand-new account starts at the first authored stage rather than 0, so offline
+        -- rewards and stage-scaled content have a valid row from the first session.
+        if self.MaxStageId <= 0 then
+            self.MaxStageId = _StageLogic:Pack(1, 1)
+            self.CurrentStageId = self.MaxStageId
+            self.IsSaveDB = true
+        end
+
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData, table contributedKeys)
+        if self.IsSaveDB == false then
+            return
+        end
+
+        local dbTable = {}
+        dbTable["Max"] = self.MaxStageId
+        dbTable["Cur"] = self.CurrentStageId
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void EnterStage(integer stageId)
+        -- Called when the player arrives at a stage. Raises the recorded maximum only when this
+        -- one is genuinely further along - walking back to 1-1 must not lower offline income.
+        if stageId == nil or stageId <= 0 then
+            return
+        end
+
+        self.CurrentStageId = stageId
+
+        local newMax = _StageLogic:Max(self.MaxStageId, stageId)
+        if newMax ~= self.MaxStageId then
+            self.MaxStageId = newMax
+            log(string.format("[PlayerStage] %s reached a new best stage: %s",
+                self.Entity.Name, _StageLogic:Format(newMax)))
+        end
+
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void EnterMap(string mapId)
+        -- Convenience entry point for map transitions: resolves the map to its stage first, and
+        -- does nothing for maps that are not part of any stage (town, lobby).
+        local stageId = _StageDataLogic:GetStageIdByMapId(mapId)
+        if stageId <= 0 then
+            return
+        end
+        self:EnterStage(stageId)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnMapEnter(Entity mapEntity)
+        -- The single place map arrival becomes stage progress.
+        --
+        -- Hooked here rather than inside PortalGate on purpose: portals are only ONE way to
+        -- change maps. Revival, a GM teleport, and the dungeon entry still to come all move the
+        -- player without touching PortalGate, and each would have needed its own call - the kind
+        -- of list that goes stale silently. This fires for every transition by construction.
+        --
+        -- ServerOnly matters: on the client OnMapEnter also fires for players who were already
+        -- standing in the map, which would attribute their arrival to this component.
+        --
+        -- Safe against DB load order either way. If this runs before the save is read, the loaded
+        -- MaxStageId simply overwrites it; if it runs after, EnterStage only ever raises the max.
+        if not isvalid(mapEntity) then
+            return
+        end
+        self:EnterMap(mapEntity.Name)
+    end
+
+    method integer GetMaxStageId()
+        return self.MaxStageId
+    end
+
+end

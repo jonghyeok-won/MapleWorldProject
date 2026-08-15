@@ -9002,6 +9002,4566 @@
           ],
           "@version": 1
         }
+      },
+      {
+        "id": "8ccde2f6-f559-471f-938c-5c15ce932a96",
+        "path": "/maps/map04/Snail_01",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_01",
+          "path": "/maps/map04/Snail_01",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 4,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -9.25,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "8ccde2f6-f559-471f-938c-5c15ce932a96",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "a1530edb-93b5-4a20-9109-8856dde26c2c",
+        "path": "/maps/map04/Snail_02",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_02",
+          "path": "/maps/map04/Snail_02",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 5,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -8.52,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "a1530edb-93b5-4a20-9109-8856dde26c2c",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "19fd497c-5529-43b2-9777-078241154fde",
+        "path": "/maps/map04/Snail_03",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_03",
+          "path": "/maps/map04/Snail_03",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 6,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -7.79,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "19fd497c-5529-43b2-9777-078241154fde",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "883e2f98-039e-49e5-ad25-bbcdfac151a4",
+        "path": "/maps/map04/Snail_04",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_04",
+          "path": "/maps/map04/Snail_04",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 7,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -7.06,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "883e2f98-039e-49e5-ad25-bbcdfac151a4",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "1195926d-a129-4b24-aa65-dabcf6b2a50a",
+        "path": "/maps/map04/Snail_05",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_05",
+          "path": "/maps/map04/Snail_05",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 8,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -6.33,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "1195926d-a129-4b24-aa65-dabcf6b2a50a",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "500a968a-8f4f-4fb5-be5b-e68fc2fc9678",
+        "path": "/maps/map04/Snail_06",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_06",
+          "path": "/maps/map04/Snail_06",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 9,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -5.59,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "500a968a-8f4f-4fb5-be5b-e68fc2fc9678",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "4d3f5bd0-d338-4fe5-a5ac-41b78dc6f3d7",
+        "path": "/maps/map04/Snail_07",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_07",
+          "path": "/maps/map04/Snail_07",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 10,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -4.86,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "4d3f5bd0-d338-4fe5-a5ac-41b78dc6f3d7",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "106935f3-1340-4372-bdf6-2fc4ad1ae572",
+        "path": "/maps/map04/Snail_08",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_08",
+          "path": "/maps/map04/Snail_08",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 11,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -4.13,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "106935f3-1340-4372-bdf6-2fc4ad1ae572",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "e6649348-a990-4ea6-8458-690fc1179475",
+        "path": "/maps/map04/Snail_09",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_09",
+          "path": "/maps/map04/Snail_09",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 12,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -3.4,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "e6649348-a990-4ea6-8458-690fc1179475",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "e59e6e03-3c08-412f-b433-fd96e3b47064",
+        "path": "/maps/map04/Snail_10",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_10",
+          "path": "/maps/map04/Snail_10",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 13,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -2.67,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "e59e6e03-3c08-412f-b433-fd96e3b47064",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "a3f4dd94-6953-4fd8-a836-5604d9381865",
+        "path": "/maps/map04/Snail_11",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_11",
+          "path": "/maps/map04/Snail_11",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 14,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -1.94,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "a3f4dd94-6953-4fd8-a836-5604d9381865",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "442b7658-3b07-420b-b087-8e63829f89e8",
+        "path": "/maps/map04/Snail_12",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_12",
+          "path": "/maps/map04/Snail_12",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 15,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -1.21,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "442b7658-3b07-420b-b087-8e63829f89e8",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "671a3637-d2a6-4c31-a3a0-c80928b503bc",
+        "path": "/maps/map04/Snail_13",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_13",
+          "path": "/maps/map04/Snail_13",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 16,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": -0.48,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "671a3637-d2a6-4c31-a3a0-c80928b503bc",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "786ee3a7-f4c8-4297-81aa-332d88dd6568",
+        "path": "/maps/map04/Snail_14",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_14",
+          "path": "/maps/map04/Snail_14",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 17,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 0.25,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "786ee3a7-f4c8-4297-81aa-332d88dd6568",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "b8902667-9765-40ad-bdc5-94a93f768d80",
+        "path": "/maps/map04/Snail_15",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_15",
+          "path": "/maps/map04/Snail_15",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 18,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 0.98,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "b8902667-9765-40ad-bdc5-94a93f768d80",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "2cac9121-1024-4736-94b7-8f1de712c6ba",
+        "path": "/maps/map04/Snail_16",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_16",
+          "path": "/maps/map04/Snail_16",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 19,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 1.72,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "2cac9121-1024-4736-94b7-8f1de712c6ba",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "f1098204-91a3-47bd-8642-e31a866b63ee",
+        "path": "/maps/map04/Snail_17",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_17",
+          "path": "/maps/map04/Snail_17",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 20,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 2.45,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "f1098204-91a3-47bd-8642-e31a866b63ee",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "fae137c5-b904-421a-a216-e88e31ecbd97",
+        "path": "/maps/map04/Snail_18",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_18",
+          "path": "/maps/map04/Snail_18",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 21,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 3.18,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "fae137c5-b904-421a-a216-e88e31ecbd97",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "8a2dec9e-69ad-4dea-942b-63487682b1ea",
+        "path": "/maps/map04/Snail_19",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_19",
+          "path": "/maps/map04/Snail_19",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 22,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 3.91,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "8a2dec9e-69ad-4dea-942b-63487682b1ea",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "0347203c-d954-45cd-b219-4a87325bdd6b",
+        "path": "/maps/map04/Snail_20",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_20",
+          "path": "/maps/map04/Snail_20",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 23,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 4.64,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "0347203c-d954-45cd-b219-4a87325bdd6b",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "464c5498-583d-4597-9f49-d61f738ff773",
+        "path": "/maps/map04/Snail_21",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_21",
+          "path": "/maps/map04/Snail_21",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 24,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 5.37,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "464c5498-583d-4597-9f49-d61f738ff773",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "e412e94d-6a0a-4b41-befa-ad0460536e76",
+        "path": "/maps/map04/Snail_22",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_22",
+          "path": "/maps/map04/Snail_22",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 25,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 6.1,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "e412e94d-6a0a-4b41-befa-ad0460536e76",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "b4dc5396-67d4-416e-978b-6eff0d191a99",
+        "path": "/maps/map04/Snail_23",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_23",
+          "path": "/maps/map04/Snail_23",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 26,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 6.83,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "b4dc5396-67d4-416e-978b-6eff0d191a99",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "9c394817-a72f-4124-bc68-26fdba2eee09",
+        "path": "/maps/map04/Snail_24",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_24",
+          "path": "/maps/map04/Snail_24",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 27,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 7.56,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "9c394817-a72f-4124-bc68-26fdba2eee09",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "bb5e4a6f-6bd0-48bc-aad1-c5b8d371e0b2",
+        "path": "/maps/map04/Snail_25",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_25",
+          "path": "/maps/map04/Snail_25",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 28,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 8.29,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "bb5e4a6f-6bd0-48bc-aad1-c5b8d371e0b2",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "21b93e82-8c88-4cbf-b064-8238dc407636",
+        "path": "/maps/map04/Snail_26",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_26",
+          "path": "/maps/map04/Snail_26",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 29,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 9.03,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "21b93e82-8c88-4cbf-b064-8238dc407636",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "a3df9a90-3bec-4d09-95a2-3d8c63c3e320",
+        "path": "/maps/map04/Snail_27",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_27",
+          "path": "/maps/map04/Snail_27",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 30,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 9.76,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "a3df9a90-3bec-4d09-95a2-3d8c63c3e320",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "f10cbc4e-7684-46bf-b1a2-ab90228b225e",
+        "path": "/maps/map04/Snail_28",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_28",
+          "path": "/maps/map04/Snail_28",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 31,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 10.49,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "f10cbc4e-7684-46bf-b1a2-ab90228b225e",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "71aac0ac-eac6-4527-9df6-5c9e2107a21d",
+        "path": "/maps/map04/Snail_29",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_29",
+          "path": "/maps/map04/Snail_29",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 32,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 11.22,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "71aac0ac-eac6-4527-9df6-5c9e2107a21d",
+            "replaced_model_id": null
+          }
+        }
+      },
+      {
+        "id": "113df243-12bc-4cda-bf50-ec86cc7f9abe",
+        "path": "/maps/map04/Snail_30",
+        "componentNames": "MOD.Core.TransformComponent,MOD.Core.SpriteRendererComponent,MOD.Core.RigidbodyComponent,MOD.Core.MovementComponent,MOD.Core.StateComponent,MOD.Core.HitComponent,MOD.Core.DamageSkinSpawnerComponent,MOD.Core.HitEffectSpawnerComponent,script.MonsterContactAttack,script.MonsterHpBarHost,script.MonsterSfx,script.Monster,script.MonsterAI",
+        "jsonString": {
+          "name": "Snail_30",
+          "path": "/maps/map04/Snail_30",
+          "nameEditable": true,
+          "enable": true,
+          "visible": true,
+          "localize": false,
+          "displayOrder": 33,
+          "pathConstraints": "///",
+          "revision": 1,
+          "modelId": "snail",
+          "@components": [
+            {
+              "@type": "MOD.Core.TransformComponent",
+              "Position": {
+                "x": 11.95,
+                "y": 0.38,
+                "z": 0
+              },
+              "QuaternionRotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0,
+                "w": 1
+              },
+              "Scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.SpriteRendererComponent",
+              "SpriteRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "Color": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              },
+              "DrawMode": 0,
+              "FlipX": false,
+              "FlipY": false,
+              "PlayRate": 1,
+              "OrderInLayer": 2,
+              "StartFrameIndex": 0,
+              "EndFrameIndex": 2147483647,
+              "Enable": true,
+              "SortingLayer": "MapLayer0"
+            },
+            {
+              "@type": "MOD.Core.RigidbodyComponent",
+              "MoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "RealMoveVelocity": {
+                "x": 0,
+                "y": 0
+              },
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.MovementComponent",
+              "Enable": true,
+              "InputSpeed": 1
+            },
+            {
+              "@type": "MOD.Core.StateComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitComponent",
+              "IsLegacy": false,
+              "Enable": true,
+              "BoxSize": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0.7,
+                "y": 0.5
+              },
+              "ColliderOffset": {
+                "$type": "MOD.Core.MODVector2, MOD.Core",
+                "x": 0,
+                "y": 0.2
+              },
+              "CollisionGroup": {
+                "$type": "MOD.Core.Physics.CollisionGroup, MOD.Core",
+                "Id": "MOD@HitBox"
+              }
+            },
+            {
+              "@type": "MOD.Core.DamageSkinSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "MOD.Core.HitEffectSpawnerComponent",
+              "Enable": true
+            },
+            {
+              "@type": "script.MonsterContactAttack",
+              "Enable": true,
+              "ContactDamage": 5
+            },
+            {
+              "@type": "script.MonsterHpBarHost",
+              "Enable": true,
+              "YOffset": 0.8,
+              "BarScale": 4
+            },
+            {
+              "@type": "script.MonsterSfx",
+              "Enable": true,
+              "HitSound": "0f213b255ab34a0e8ed258c89f3b62fe",
+              "DeathSound": "30e5a789e9204111924cafc1bc1ce33f"
+            },
+            {
+              "@type": "script.Monster",
+              "Enable": true,
+              "IsDead": false,
+              "MaxHp": 500,
+              "ExpReward": 5,
+              "MesoReward": 30,
+              "DropModelId": "mesodrop",
+              "RespawnOn": true,
+              "RespawnDelay": 7.5,
+              "CorpseDuration": 1.2
+            },
+            {
+              "@type": "script.MonsterAI",
+              "Enable": true,
+              "Behavior": "Patrol",
+              "PatrolRange": 3,
+              "StandRUID": "2db94405cf0445f5be2b60a02c21dda5",
+              "MoveRUID": "663faffc64194c08b9371439b1948eb8",
+              "DieRUID": "a25ed762135448ccb2307604f3179565"
+            }
+          ],
+          "@version": 1,
+          "origin": {
+            "type": "Model",
+            "entry_id": "snail",
+            "sub_entity_id": null,
+            "root_entity_id": "113df243-12bc-4cda-bf50-ec86cc7f9abe",
+            "replaced_model_id": null
+          }
+        }
       }
     ]
   }

@@ -32,13 +32,37 @@ script PlayerBossProgress extends Component
     end
 
     @ExecSpace("ServerOnly")
-    method void SaveToDB(table saveData)
-        -- Only writes when something actually changed.
+    method void SaveToDB(table saveData, table contributedKeys)
+        -- Only writes when something actually changed. Clears the dirty flag at SERIALIZE time
+        -- and records participation in this save; OnSavedToDB re-dirties it if the batch comes
+        -- back without our key.
         if self.IsSaveDB == false then
             return
         end
 
         saveData[self.DataStorageKey] = _HttpService:JSONEncode(self.Defeated)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        -- Re-dirties this key when storage did not confirm it, so the next flush retries.
+        -- Boss clears are one-time and unrecoverable if lost, so this retry matters.
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
     end
 
     @ExecSpace("ServerOnly")

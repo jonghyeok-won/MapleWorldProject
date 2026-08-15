@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://b4a9edcac0aa4c0ea10dc62f467d9337",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://b4a9edcac0aa4c0ea10dc62f467d9337",
+      "name": "Stage",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

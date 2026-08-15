@@ -1,0 +1,33 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "codeblock://3ff3a19e-d236-42b3-9e93-b0d129ec7d2a",
+  "ContentType": "x-mod/codeblock",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "CoreVersion": {
+        "Major": 0,
+        "Minor": 2
+      },
+      "ScriptVersion": {
+        "Major": 1,
+        "Minor": 1
+      },
+      "Description": "",
+      "Id": "3ff3a19e-d236-42b3-9e93-b0d129ec7d2a",
+      "Language": 1,
+      "Name": "GearOptionLinesStruct",
+      "Type": 9,
+      "Source": 0,
+      "Target": null
+    }
+  }
+}

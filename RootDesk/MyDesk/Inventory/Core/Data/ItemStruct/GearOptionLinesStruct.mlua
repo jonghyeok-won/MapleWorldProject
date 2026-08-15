@@ -1,0 +1,155 @@
+@Struct
+script GearOptionLinesStruct
+
+	-- A graded set of rolled option lines on ONE item instance.
+	--
+	-- Deliberately generic: potential (잠재능력) and bonus options (추가옵션) are the same
+	-- shape - a grade plus N (OptionType, Value) lines rolled from a weighted pool - so they
+	-- share this one type instead of two near-identical structs. ItemGearStruct holds one
+	-- instance per kind and serializes them under different keys ('P' / 'B').
+	--
+	-- Adding a third rolled-line system later (additional potential, soul, ...) is a new
+	-- field on ItemGearStruct plus a new key. No new struct, no new accumulate logic.
+	--
+	-- Lines layout: { { OptionType = integer, Value = number }, ... }
+
+	property integer Grade = 0
+
+	property table Lines = {}
+
+	method void Reset()
+		-- Assigns a fresh table. Always call this right after GearOptionLinesStruct() so an
+		-- instance can never share the property default with another item.
+		self.Grade = 0
+		self.Lines = {}
+	end
+
+	method boolean IsEmpty()
+		-- True when nothing has been rolled. Used to skip serialization entirely.
+		return self.Grade == 0 and #self.Lines == 0
+	end
+
+	method integer GetLineCount()
+		return #self.Lines
+	end
+
+	method void AddLine(integer optionType, number value)
+		-- Appends one rolled line. Rejects the no-op cases so an empty line can never be
+		-- serialized as a real one.
+		if optionType == nil or optionType == _GearOptionTypeEnum.None then
+			return
+		end
+		if value == nil or value == 0 then
+			return
+		end
+
+		table.insert(self.Lines, { OptionType = optionType, Value = value })
+	end
+
+	method void ClearLines()
+		-- Drops every line but keeps the grade (a re-roll keeps its tier).
+		self.Lines = {}
+	end
+
+	method void AccumulateOptions(GearStatStruct outStat)
+		-- Merges every line into the shared option bundle. This is the ONLY thing the stat
+		-- calculator needs to call, for either kind.
+		if outStat == nil then
+			return
+		end
+
+		for _, line in ipairs(self.Lines) do
+			outStat:AddOption(line.OptionType, line.Value)
+		end
+	end
+
+	method void CopyFrom(GearOptionLinesStruct other)
+		if other == nil then
+			self:Reset()
+			return
+		end
+
+		self.Grade = other.Grade
+
+		local lines = {}
+		for _, line in ipairs(other.Lines) do
+			table.insert(lines, { OptionType = line.OptionType, Value = line.Value })
+		end
+		self.Lines = lines
+	end
+
+	method GearOptionLinesStruct Clone()
+		local cloneStruct = GearOptionLinesStruct()
+		cloneStruct:CopyFrom(self)
+
+		return cloneStruct
+	end
+
+	method string ToDBString()
+		-- "Grade,optType1,val1,optType2,val2,..." - option types go out as their INTEGER id.
+		--
+		-- That id is a permanent contract (see the warning in GearOptionTypeEnum): renumbering
+		-- an existing entry silently rewrites every player's rolled options into a different
+		-- option. Never reuse or reorder a published number.
+		--
+		-- Returns nil when there is nothing to store, so the caller can omit the key entirely
+		-- rather than writing an empty string. DataStorage is credit-billed and the whole
+		-- inventory is one JSON blob, so an untouched item must cost zero bytes.
+		if self:IsEmpty() then
+			return nil
+		end
+
+		local strs = {}
+		table.insert(strs, tostring(self.Grade))
+		for _, line in ipairs(self.Lines) do
+			table.insert(strs, tostring(line.OptionType))
+			table.insert(strs, tostring(line.Value))
+		end
+
+		return table.concat(strs, ',')
+	end
+
+	method boolean FromDBString(string dbString)
+		-- Inverse of ToDBString. Returns false (leaving this struct reset) when the string is
+		-- absent or unparsable, which is also how an item with no rolled lines loads.
+		self:Reset()
+
+		if _Util:IsNilorEmptyString(dbString) then
+			return false
+		end
+
+		local strs = _UtilLogic:Split(dbString, ',')
+
+		self.Grade = math.tointeger(tonumber(strs[1])) or 0
+
+		-- Lines start at index 2 and come in (type, value) pairs. A trailing half pair from a
+		-- truncated save is dropped rather than being read as a zero-valued option.
+		local index = 2
+		while strs[index] ~= nil and strs[index + 1] ~= nil do
+			local optionType = math.tointeger(tonumber(strs[index]))
+			local value = tonumber(strs[index + 1])
+			if optionType ~= nil and value ~= nil then
+				self:AddLine(optionType, value)
+			end
+			index += 2
+		end
+
+		return true
+	end
+
+	method string GetLogString()
+		-- Human-readable dump for verification logs.
+		if self:IsEmpty() then
+			return "(none)"
+		end
+
+		local parts = {}
+		for _, line in ipairs(self.Lines) do
+			table.insert(parts, string.format("%s+%s",
+				_GearOptionTypeEnum:EnumToStr(line.OptionType), tostring(line.Value)))
+		end
+
+		return string.format("%s[%s]", _GearGradeEnum:EnumToStr(self.Grade), table.concat(parts, " "))
+	end
+
+end

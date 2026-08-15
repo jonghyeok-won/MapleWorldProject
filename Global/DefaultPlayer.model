@@ -28,7 +28,11 @@
         "script.PortalUseComponent",
         "script.PlayerStat",
         "script.PlayerSkill",
-        "script.PlayerBossProgress"
+        "script.PlayerBossProgress",
+        "script.PlayerStageProgress",
+        "script.PlayerSubscription",
+        "script.PlayerOfflineReward",
+        "script.PlayerRateBonus"
       ],
       "Properties": [],
       "Values": [

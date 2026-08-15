@@ -1,0 +1,167 @@
+@Component
+script PlayerRateBonus extends Component
+
+    -- Acquisition-rate bonuses: meso gain +X%, EXP gain +X%, item drop rate +X%.
+    --
+    -- ONE component owns all three because they are always applied the same way and always
+    -- come from the same kinds of source (buff potion, event, equipment option, subscription).
+    -- RewardCalcLogic reads it from its three ApplyXRateBonus seams, which means every reward
+    -- path in the game respects these automatically:
+    --
+    --   monster kill  -> RewardCalcLogic:CalcMesoDrop / CalcExpReward / RollItemDrop
+    --   offline       -> OfflineRewardLogic routes its totals through the same three
+    --
+    -- Values are PERCENT ADDITIONS: 20 means +20%, so a 100 meso drop pays 120. Multiple
+    -- sources add together (20 + 30 = +50%) rather than multiplying, which keeps the numbers
+    -- predictable for players and for balancing.
+    --
+    -- Sources are tracked separately so a buff can expire without wiping a permanent bonus.
+    -- Sources[sourceKey] = { Meso = n, Exp = n, Item = n, ExpireSec = n|0 }
+    --
+    -- PERMANENT vs TIMED matters beyond expiry bookkeeping: only PERMANENT sources count
+    -- toward an offline settlement. Paying a 30-minute potion across a 12-hour absence would
+    -- make "drink, then log off" the optimal play; equipment options and a subscription are
+    -- genuinely in effect the whole time, so those do carry. ExpireSec == 0 is the marker.
+
+    property table Sources = {}
+
+    -- Cached sums, rebuilt whenever a source changes or expires. CalcDamage-adjacent code runs
+    -- on every kill, so this must never be a full walk of the source table.
+    @HideFromInspector property number CachedMeso = 0
+    @HideFromInspector property number CachedExp = 0
+    @HideFromInspector property number CachedItem = 0
+
+    -- The same three sums restricted to permanent sources - what an offline settlement reads.
+    @HideFromInspector property number CachedOfflineMeso = 0
+    @HideFromInspector property number CachedOfflineExp = 0
+    @HideFromInspector property number CachedOfflineItem = 0
+
+    @HideFromInspector property boolean CacheDirty = true
+
+    @ExecSpace("ServerOnly")
+    method void SetSource(string sourceKey, number mesoPct, number expPct, number itemPct, integer durationSec)
+        -- Adds or replaces one bonus source. durationSec <= 0 means permanent (equipment,
+        -- subscription); anything else expires that many seconds from now.
+        if _Util:IsNilorEmptyString(sourceKey) then
+            return
+        end
+
+        local expireSec = 0
+        if durationSec ~= nil and durationSec > 0 then
+            expireSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000) + durationSec
+        end
+
+        self.Sources[sourceKey] = {
+            Meso = mesoPct or 0,
+            Exp = expPct or 0,
+            Item = itemPct or 0,
+            ExpireSec = expireSec,
+        }
+        self.CacheDirty = true
+
+        log(string.format("[RateBonus] %s +meso%.0f%% +exp%.0f%% +item%.0f%% (%s)",
+            sourceKey, mesoPct or 0, expPct or 0, itemPct or 0,
+            expireSec == 0 and "permanent" or ("expires in " .. tostring(durationSec) .. "s")))
+    end
+
+    @ExecSpace("ServerOnly")
+    method void RemoveSource(string sourceKey)
+        if self.Sources[sourceKey] == nil then
+            return
+        end
+        self.Sources[sourceKey] = nil
+        self.CacheDirty = true
+    end
+
+    method void Rebuild()
+        -- Recomputes both sum sets, dropping anything that has expired.
+        --
+        -- The permanent-only set is accumulated in the same pass rather than by a second walk:
+        -- this runs on every kill through the RewardCalcLogic seams.
+        local nowSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+
+        local meso = 0
+        local exp = 0
+        local item = 0
+
+        local offlineMeso = 0
+        local offlineExp = 0
+        local offlineItem = 0
+
+        for sourceKey, entry in pairs(self.Sources) do
+            if entry.ExpireSec ~= 0 and entry.ExpireSec <= nowSec then
+                -- Expired: drop it here rather than needing a timer per buff.
+                self.Sources[sourceKey] = nil
+            else
+                local entryMeso = entry.Meso or 0
+                local entryExp = entry.Exp or 0
+                local entryItem = entry.Item or 0
+
+                meso = meso + entryMeso
+                exp = exp + entryExp
+                item = item + entryItem
+
+                -- ExpireSec == 0 is what SetSource writes for durationSec <= 0, i.e. permanent.
+                if entry.ExpireSec == 0 then
+                    offlineMeso = offlineMeso + entryMeso
+                    offlineExp = offlineExp + entryExp
+                    offlineItem = offlineItem + entryItem
+                end
+            end
+        end
+
+        self.CachedMeso = meso
+        self.CachedExp = exp
+        self.CachedItem = item
+
+        self.CachedOfflineMeso = offlineMeso
+        self.CachedOfflineExp = offlineExp
+        self.CachedOfflineItem = offlineItem
+
+        self.CacheDirty = false
+    end
+
+    method void EnsureFresh()
+        -- Timed buffs expire on their own clock, so the cache is rebuilt whenever a source was
+        -- added/removed OR any source carries an expiry that may have passed.
+        if self.CacheDirty then
+            self:Rebuild()
+            return
+        end
+
+        for _, entry in pairs(self.Sources) do
+            if entry.ExpireSec ~= 0 then
+                self:Rebuild()
+                return
+            end
+        end
+    end
+
+    method number GetMesoPct(boolean permanentOnly)
+        -- permanentOnly = true excludes timed buffs; that is the offline-settlement view.
+        self:EnsureFresh()
+        if permanentOnly then
+            return self.CachedOfflineMeso
+        end
+        return self.CachedMeso
+    end
+
+    method number GetExpPct(boolean permanentOnly)
+        -- See GetMesoPct.
+        self:EnsureFresh()
+        if permanentOnly then
+            return self.CachedOfflineExp
+        end
+        return self.CachedExp
+    end
+
+    method number GetItemPct(boolean permanentOnly)
+        -- See GetMesoPct.
+        self:EnsureFresh()
+        if permanentOnly then
+            return self.CachedOfflineItem
+        end
+        return self.CachedItem
+    end
+
+end

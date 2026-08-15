@@ -1,0 +1,23 @@
+{
+  "Id": "",
+  "GameId": "",
+  "EntryKey": "directory://da7cca5b94864c5c9d30ee54dd42cf70",
+  "ContentType": "x-mod/directory",
+  "Content": "",
+  "Usage": 0,
+  "UsePublish": 1,
+  "UseService": 0,
+  "CoreVersion": "26.5.0.0",
+  "StudioVersion": "",
+  "DynamicLoading": 0,
+  "ContentProto": {
+    "Use": "Json",
+    "Json": {
+      "entry_id": "directory://da7cca5b94864c5c9d30ee54dd42cf70",
+      "name": "Offline",
+      "lock": false,
+      "folding": false,
+      "nameEditable": true
+    }
+  }
+}

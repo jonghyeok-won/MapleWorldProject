@@ -49,8 +49,10 @@ script PlayerSkill extends Component
     end
 
     @ExecSpace("ServerOnly")
-    method void SaveToDB(table saveData)
-        -- Only writes when something actually changed.
+    method void SaveToDB(table saveData, table contributedKeys)
+        -- Only writes when something actually changed. Clears the dirty flag at SERIALIZE time
+        -- and records participation in this save; OnSavedToDB re-dirties it if the batch comes
+        -- back without our key.
         if self.IsSaveDB == false then
             return
         end
@@ -64,6 +66,27 @@ script PlayerSkill extends Component
         end
 
         saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        -- Re-dirties this key when storage did not confirm it, so the next flush retries.
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
     end
 
     method string SerializeSkillLevels()

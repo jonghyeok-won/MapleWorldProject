@@ -1,22 +1,127 @@
 @Logic
 script AdminLogic extends Logic
 
+	-- Who is allowed to run GM tools.
+	--
+	-- This used to `return true` unconditionally with a log_error reminder, which meant every
+	-- GM entry point that guards on it - GMInventoryToolLogic's item creation / deletion /
+	-- bulk equip - was open to EVERY player in a published world. The reminder never fired
+	-- loudly enough to matter because the function still answered "yes".
+	--
+	-- Policy now, deliberately fail-CLOSED:
+	--
+	--   allowed = (profile code is in AdminProfileCodes)  OR  (running inside Maker play)
+	--
+	-- Written as a positive allow-list rather than "deny when published" on purpose. If the
+	-- environment check ever misreports, the negative form would silently grant GM powers in
+	-- production; this form breaks GM tools in the editor instead - annoying and immediately
+	-- visible, which is the failure direction you want for an authorization check.
+	--
+	-- TO GRANT YOURSELF ACCESS IN A PUBLISHED WORLD: add your ProfileCode to
+	-- AdminProfileCodes below. ProfileCode is the account-stable id (the same one
+	-- PlayerDBManager keys DataStorage by) - UserId is per-session and must NOT be used here.
+	-- Log in once and read the code from the [AdminLogic] deny log described below.
+
+	-- Account ProfileCodes with GM access. Empty by default: in a published world nobody has
+	-- GM powers until a code is added here.
+	property table AdminProfileCodes = {}
+
+	-- Whether being inside the Maker editor's play mode counts as admin. Keep true for
+	-- development convenience; set false to test the published permission path locally.
+	property boolean AllowInMakerPlay = true
+
+	-- Logs every denial with the requesting ProfileCode, so granting access is a copy-paste.
+	property boolean LogDenials = true
+
+	method table GetAllowSet()
+		-- Lazily builds the ProfileCode lookup set from AdminProfileCodes.
+		--
+		-- Cached in _T (non-synced, declaration-free) rather than a property so no Init()
+		-- registration in DataLoadLogic is needed - this Logic stays self-contained.
+		local allowSet = self._T.AllowSet
+		if allowSet ~= nil then
+			return allowSet
+		end
+
+		allowSet = {}
+		for _, profileCode in ipairs(self.AdminProfileCodes) do
+			if not _Util:IsNilorEmptyString(profileCode) then
+				allowSet[profileCode] = true
+			end
+		end
+
+		self._T.AllowSet = allowSet
+		return allowSet
+	end
+
+	method boolean IsAllowedProfileCode(string profileCode)
+		-- Shared rule so the server gate and the client UI gate can never drift apart.
+		if _Util:IsNilorEmptyString(profileCode) then
+			return false
+		end
+
+		if self:GetAllowSet()[profileCode] == true then
+			return true
+		end
+
+		if self.AllowInMakerPlay and Environment:IsMakerPlay() then
+			return true
+		end
+
+		return false
+	end
+
 	@ExecSpace("ServerOnly")
 	method boolean IsAdmin(string userId)
-		--[[
-		You need to add a condition to filter whether the user is an administrator.
-		]]
-		log_error("You need to add a condition to filter whether the user is an administrator.")
-		return true
+		-- THE authoritative gate. Every GM entry point must call this with senderUserId,
+		-- which the server assigns and a client cannot forge.
+		--
+		-- Signature is unchanged from the previous stub so existing call sites in
+		-- GMInventoryToolLogic keep working without edits.
+		if _Util:IsNilorEmptyString(userId) then
+			return false
+		end
+
+		local playerEntity = _UserService:GetUserEntityByUserId(userId)
+		if not isvalid(playerEntity) then
+			return false
+		end
+
+		local pc = playerEntity.PlayerComponent
+		if not isvalid(pc) then
+			return false
+		end
+
+		local profileCode = pc.ProfileCode
+		local allowed = self:IsAllowedProfileCode(profileCode)
+
+		if not allowed and self.LogDenials then
+			-- Printing the code is what makes this actionable: paste it into
+			-- AdminProfileCodes to grant access.
+			log_warning(string.format(
+				"[AdminLogic] GM request denied. ProfileCode='%s' - add it to AdminProfileCodes to allow.",
+				tostring(profileCode)))
+		end
+
+		return allowed
 	end
 
 	@ExecSpace("ClientOnly")
 	method boolean IsAdminLocalPlayer()
-		--[[
-		You need to add a condition to filter whether the user is an administrator.
-		]]
-		log_error("You need to add a condition to filter whether the user is an administrator.")
-		return true
+		-- UI-only convenience (showing or hiding GM buttons). This is NOT a security
+		-- boundary - a client can always call a Server RPC directly, so every GM action must
+		-- still be gated by IsAdmin on the server.
+		local player = _UserService.LocalPlayer
+		if not isvalid(player) then
+			return false
+		end
+
+		local pc = player.PlayerComponent
+		if not isvalid(pc) then
+			return false
+		end
+
+		return self:IsAllowedProfileCode(pc.ProfileCode)
 	end
 
 end

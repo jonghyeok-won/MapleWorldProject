@@ -1,15 +1,16 @@
 @Component
 script UIInventory extends Component
 
-	property TextComponent TextName = nil
-
-	property TextComponent TextLevel = nil
+	-- Item inventory window (I key).
+	--
+	-- The equipped-gear half (slot grid + avatar + name/level) moved to ui/EquipWindow.ui and
+	-- UIEquipWindow. This script owns the item grid, the category tabs, capacity, sort and the
+	-- currency footer - nothing else. TextName / TextLevel / EquippedGearPanel used to live
+	-- here because both halves shared one window.
 
 	property TextComponent TextCapacity = nil
 
 	property TextComponent TextInventorySort = nil
-
-	property UIEquippedGearPanel EquippedGearPanel = nil
 
 	property UIInventoryTabHolder InventoryTabHolder = nil
 
@@ -38,15 +39,6 @@ script UIInventory extends Component
 		local panel = self.Entity:GetChildByName("Panel")
 		local buttonClose = panel:GetChildByName("ButtonClose")
 
-		local playerPanel = panel:GetChildByName("EquipPanel")
-		self.EquippedGearPanel = playerPanel.UIEquippedGearPanel
-		self.EquippedGearPanel.EquipPopup = self.EquipPopup
-		local playerInfo = playerPanel:GetChildByName("PlayerInfo")
-		local nameBackground = playerInfo:GetChildByName("NameBackground")
-		self.TextName = nameBackground:GetChildByName("Name").TextComponent
-		local levelBackground = nameBackground:GetChildByName("LevelBackground")
-		self.TextLevel = levelBackground:GetChildByName("Level").TextComponent
-		
 		local inventoryPanel = panel:GetChildByName("InventoryPanel")
 		
 		local originalGridCell = _SpawnService:SpawnByModelId(_EntryService:GetModelIdByName("UIItemSlot"), "ItemSlot", Vector3.zero, self.Entity)
@@ -123,12 +115,8 @@ script UIInventory extends Component
 			return
 		end
 
-		self.TextName.Text = jobData.Name
-		self.TextLevel.Text = tostring(playerJob:GetJobLevel(jobData.Id))
-
 		self.TextCapacity.Text = string.format("%d / %d", _Util:TableLen(playerInventory.Items), playerInventory.InventoryCapacity)
 
-		self.EquippedGearPanel:Update(playerInventory.AttachedNormalGearItems[jobData.Id])
 		self.InventoryTabHolder:Update(true)
 		self:RefreshCurrency()
 	end
@@ -154,7 +142,9 @@ script UIInventory extends Component
 			return
 		end
 		
-		self.EquippedGearPanel:Update(playerInventory.AttachedNormalGearItems[Job])
+		-- Only the grid needs repainting here: equipping an item changes its "attached" badge in
+		-- the item list. The equipped-slot panel lives in the equipment window, which listens
+		-- for the same two events itself.
 		self.InventoryTabHolder:Update(true)
 	end
 
@@ -173,7 +163,9 @@ script UIInventory extends Component
 			return
 		end
 		
-		self.EquippedGearPanel:Update(playerInventory.AttachedNormalGearItems[Job])
+		-- Only the grid needs repainting here: equipping an item changes its "attached" badge in
+		-- the item list. The equipped-slot panel lives in the equipment window, which listens
+		-- for the same two events itself.
 		self.InventoryTabHolder:Update(true)
 	end
 

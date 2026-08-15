@@ -1,0 +1,159 @@
+@Logic
+script OfflineRewardWindow extends Logic
+
+    -- The "here is what you earned while away" window.
+    --
+    -- Framing (open / close / front / ESC) is standardized through UIManager; this script owns
+    -- only the window's own content and the claim button.
+    --
+    -- It reads the pending reward straight off PlayerOfflineReward instead of asking the
+    -- server for it. Those fields are @TargetUserSync, so the owning client already has them
+    -- once login sync completes - an extra RPC would just duplicate data that is already here,
+    -- and could disagree with it.
+    --
+    -- The server stays authoritative for the part that matters: RequestClaim only ever grants
+    -- the amount the server itself banked at login. The numbers shown here are display only.
+    --
+    -- UUID defaults below are injected by the .ui builder (binding injection), never
+    -- drag-bound by hand.
+
+    property Entity offlineGroup = "d0d8dc01-69ae-4cc6-a9dd-aeff0c447c2a"
+    property ButtonComponent btnClose = "16616d10-20c9-4213-9cb9-f1a015beac63"
+    property ButtonComponent btnClaim = "160c9681-34bc-45d0-9ebb-251ed9db6f79"
+
+    property TextGUIRendererComponent textElapsed = "2f9cb194-c404-4991-a7c5-f64c3897230d"
+    property TextGUIRendererComponent textStage = "fb911ad0-ccb1-4637-ab90-bcc14f601ab0"
+    property TextGUIRendererComponent textRate = "cc84ef92-51ec-4470-a7d1-456ca776969c"
+    property TextGUIRendererComponent textExp = "c5f98138-0880-4f0b-8c82-edc1bbe9eecd"
+    property TextGUIRendererComponent textMeso = "6b78cdb3-6183-412c-8dc0-4ae9e52af010"
+
+    -- The window auto-opens once per session, the first time a pending reward is seen.
+    -- Without this latch it would re-open every frame the player leaves it closed.
+    property boolean autoShown = false
+
+    @ExecSpace("ClientOnly")
+    method void OnBeginPlay()
+        _UIManager:Register(_UIWindowId.OfflineReward, self.offlineGroup, {
+            onOpen = function() self:Refresh() end,
+        })
+        _UIManager:BindCloseButton(_UIWindowId.OfflineReward, self.btnClose.Entity)
+
+        _UIManager:Track(_UIWindowId.OfflineReward, self.btnClaim.Entity, ButtonClickEvent,
+            function() self:OnClaimClicked() end)
+
+        log("[OfflineRewardWindow] registered")
+    end
+
+    @ExecSpace("ClientOnly")
+    method any GetOffline()
+        -- The local player's offline-reward component, or nil before login sync finishes.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then return nil end
+        return player:GetComponent("script.PlayerOfflineReward")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnUpdate(number delta)
+        -- Polls only until the window has been shown once. @TargetUserSync values arrive some
+        -- frames after login, so there is no single event to hang this on; once the latch is
+        -- set this method costs one boolean check per frame.
+        if self.autoShown then
+            return
+        end
+
+        ---@type PlayerOfflineReward
+        local offline = self:GetOffline()
+        if not isvalid(offline) or not offline:HasPending() then
+            return
+        end
+
+        self.autoShown = true
+        _UIManager:Open(_UIWindowId.OfflineReward)
+        log("[OfflineRewardWindow] pending reward found, window opened")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void Refresh()
+        -- Repaints every field from the synced pending values. Runs on each open.
+        ---@type PlayerOfflineReward
+        local offline = self:GetOffline()
+        if not isvalid(offline) then
+            return
+        end
+
+        self.textElapsed.Text = self:FormatDuration(offline.PendingSeconds)
+        self.textStage.Text = _StageLogic:Format(offline.PendingStageId)
+        self.textExp.Text = self:FormatNumber(offline.PendingExp)
+        self.textMeso.Text = self:FormatNumber(offline.PendingMeso)
+
+        -- The rate the reward was actually banked at, not the rate the player has right now -
+        -- a subscription that lapsed after the calculation must not change what is displayed.
+        if offline.PendingSubscribed then
+            self.textRate.Text = "월정액 적용  70%"
+        else
+            self.textRate.Text = "일반  50%"
+        end
+    end
+
+    method string FormatDuration(integer seconds)
+        -- "3시간 20분" / "45분" / "30초". Hours are the headline number, so minutes are kept
+        -- alongside them rather than rounded away.
+        if seconds == nil or seconds <= 0 then
+            return "-"
+        end
+
+        local hours = math.floor(seconds / 3600)
+        local minutes = math.floor((seconds % 3600) / 60)
+
+        if hours > 0 then
+            if minutes > 0 then
+                return string.format("%d시간 %d분", hours, minutes)
+            end
+            return string.format("%d시간", hours)
+        end
+
+        if minutes > 0 then
+            return string.format("%d분", minutes)
+        end
+
+        return string.format("%d초", seconds)
+    end
+
+    method string FormatNumber(integer value)
+        -- Thousands separators. Offline meso reaches seven digits at higher stages, and an
+        -- unseparated run of digits is genuinely hard to read at a glance.
+        if value == nil or value <= 0 then
+            return "0"
+        end
+
+        local text = tostring(math.floor(value))
+        local result = ""
+        local count = 0
+
+        for i = #text, 1, -1 do
+            result = string.sub(text, i, i) .. result
+            count += 1
+            if count % 3 == 0 and i > 1 then
+                result = "," .. result
+            end
+        end
+
+        return result
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnClaimClicked()
+        -- Fire-and-forget: the server grants what it banked and clears the pending record.
+        -- The window closes immediately rather than waiting for the round trip, because
+        -- leaving a claimed reward on screen invites a second click.
+        _OfflineRewardLogic:RequestClaim()
+        _UIManager:Close(_UIWindowId.OfflineReward)
+        log("[OfflineRewardWindow] claim requested")
+    end
+
+    @ExecSpace("ClientOnly")
+    method void OnEndPlay()
+        _UIManager:ReleaseAll(_UIWindowId.OfflineReward)
+    end
+
+end

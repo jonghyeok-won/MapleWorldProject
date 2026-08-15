@@ -63,6 +63,7 @@ script GearStatCalcLogic extends Logic
         self:Accumulate_Upgrade(itemStruct, gearData, outStat)
         self:Accumulate_Enhance(itemStruct, gearData, outStat)
         self:Accumulate_Potential(itemStruct, outStat)
+        self:Accumulate_BonusOption(itemStruct, outStat)
     end
 
     method void Accumulate_Base(ItemGearData gearData, GearStatStruct outStat)
@@ -92,15 +93,50 @@ script GearStatCalcLogic extends Logic
     end
 
     method void Accumulate_Enhance(ItemStruct itemStruct, ItemGearData gearData, GearStatStruct outStat)
-        -- Phase 4 seam: star-force style enhancement on this item instance.
-        -- Will read ItemGearStruct.EnhanceLevel and add the cumulative GearEnhanceDataSet rows.
-        -- Note: store the cumulative sum at load time in GearEnhanceDataLogic rather than
-        -- summing rows 1..N on every query, or this becomes the hot path.
+        -- Star-force style enhancement on this item instance.
+        --
+        -- GearEnhanceDataLogic pre-sums rows 1..N at load time, so this is a table lookup plus
+        -- one AddStruct - not a loop over every star. That matters because this runs on every
+        -- equipment stat rebuild, once per equipped item.
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil or gearStruct.EnhanceLevel <= 0 then
+            return
+        end
+
+        local cumulative = _GearEnhanceDataLogic:GetCumulativeOptions(gearData:GetOptionPool(), gearStruct.EnhanceLevel)
+        if cumulative == nil then
+            return
+        end
+
+        outStat:AddStruct(cumulative)
     end
 
     method void Accumulate_Potential(ItemStruct itemStruct, GearStatStruct outStat)
-        -- Phase 5 seam: rolled potential lines on this item instance.
-        -- Will iterate ItemGearStruct.Potential.Lines and AddOption each (OptionType, Value).
+        -- Rolled potential lines (잠재능력) on this item instance.
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil or gearStruct.Potential == nil then
+            return
+        end
+
+        ---@type GearOptionLinesStruct
+        local lines = gearStruct.Potential
+        lines:AccumulateOptions(outStat)
+    end
+
+    method void Accumulate_BonusOption(ItemStruct itemStruct, GearStatStruct outStat)
+        -- Rolled bonus options (추가옵션) on this item instance.
+        --
+        -- Identical shape to potential on purpose: both are GearOptionLinesStruct, so this is
+        -- the same three lines against a different field. A third rolled-line system later is
+        -- one more method of this exact form plus one call above.
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil or gearStruct.BonusOption == nil then
+            return
+        end
+
+        ---@type GearOptionLinesStruct
+        local lines = gearStruct.BonusOption
+        lines:AccumulateOptions(outStat)
     end
 
     method void AccumulateSetOptions(table itemStructList, GearStatStruct outStat)

@@ -1,0 +1,111 @@
+@Struct
+script StageData
+
+	-- One authored stage (1-1, 1-2, 2-1, ...).
+	--
+	-- The per-hour numbers are the DESIGN baseline: "what a player earns by actually farming
+	-- this stage for one hour". Offline rewards are derived from them by a percentage, so
+	-- rebalancing a stage automatically rebalances its offline yield - there is no second
+	-- table to keep in sync.
+
+	property integer StageId = 0
+
+	property integer Chapter = 0
+
+	property integer Sub = 0
+
+	property string Name = ""
+
+	-- Map this stage lives on, so entering a map can update the player's progress.
+	property string MapId = ""
+
+	-- OPTIONAL manual override of the hourly yield. 0 = derive it from the map.
+	--
+	-- These used to be the source of truth. Since StageFarmRateLogic counts the spawn points
+	-- actually placed on MapId, the normal value here is 0 and the yield follows the map - so
+	-- adding or removing monsters rebalances the stage with no CSV edit. Set a positive number
+	-- only to pin a stage the map cannot answer for yet (no MapId, or a map still being built).
+	--
+	-- Read them through StageFarmRateLogic:GetEffectivePerMinute, never directly: that method is
+	-- the one place that decides override-vs-counted, and reading the field alone silently
+	-- bypasses the counted value.
+	property integer ExpPerHour = 0
+
+	property integer MesoPerHour = 0
+
+	-- Field difficulty grade. +1 per stage, +1 extra across a chapter boundary, so the first
+	-- stage of a new chapter lands BETWEEN the previous chapter's last field and its boss
+	-- (1-10 field 19 < 2-1 field 21 < 1-10 boss 24). That gap is what stops a character who
+	-- only squeaked past a boss on the accumulated-kill buff from coasting into the next
+	-- chapter: the field itself steps up too.
+	property integer Difficulty = 0
+
+	-- Boss grade on this stage; 0 = no boss. Mid boss (sub 5) and chapter boss (sub 10) sit
+	-- above the field by a margin that widens each chapter - beatable, but only after enough
+	-- growth or enough accumulated kills.
+	property integer BossDifficulty = 0
+
+	-- Yield multiplier relative to 1-1, applied by StageFarmRateLogic:ApplyStageScale.
+	--
+	-- This is what makes 100 stages out of 4 authored maps: every map holds the same monsters,
+	-- and the stage decides how much a kill there is worth. Grows with Difficulty, so a stage
+	-- that is harder also pays more.
+	property number RewardScale = 1.0
+
+	method boolean Init(any dataRow)
+		---@type UserDataRow
+		local row = dataRow
+
+		-- Stage is authored in the human "1-1" form and packed here, so the CSV stays readable
+		-- while everything downstream gets the single-integer key.
+		local stageText = row:GetItem("Stage")
+		self.StageId = _StageLogic:Parse(stageText)
+		if self.StageId <= 0 then
+			log_warning(string.format("StageDataSet row has an invalid Stage '%s'. Skipping.", tostring(stageText)))
+			return false
+		end
+
+		self.Chapter = _StageLogic:GetChapter(self.StageId)
+		self.Sub = _StageLogic:GetSub(self.StageId)
+
+		self.Name = row:GetItem("Name")
+		if self.Name == nil then
+			self.Name = ""
+		end
+
+		self.MapId = row:GetItem("MapId")
+		if self.MapId == nil then
+			self.MapId = ""
+		end
+
+		self.ExpPerHour = math.tointeger(tonumber(row:GetItem("ExpPerHour"))) or 0
+		self.MesoPerHour = math.tointeger(tonumber(row:GetItem("MesoPerHour"))) or 0
+
+		self.Difficulty = math.tointeger(tonumber(row:GetItem("Difficulty"))) or 0
+		self.BossDifficulty = math.tointeger(tonumber(row:GetItem("BossDifficulty"))) or 0
+
+		-- Falls back to 1.0, never 0: a missing or unparsable scale must leave the stage paying
+		-- its raw counted yield, not silently paying nothing.
+		self.RewardScale = tonumber(row:GetItem("RewardScale")) or 1.0
+		if self.RewardScale <= 0 then
+			log_warning(string.format("StageDataSet %s has RewardScale <= 0. Falling back to 1.0.", stageText))
+			self.RewardScale = 1.0
+		end
+
+		return true
+	end
+
+	method boolean HasBoss()
+		return self.BossDifficulty > 0
+	end
+
+	method string GetDisplayName()
+		-- "1-1 달팽이 숲" - falls back to just the stage number when no name is authored.
+		local label = _StageLogic:Format(self.StageId)
+		if _Util:IsNilorEmptyString(self.Name) then
+			return label
+		end
+		return string.format("%s %s", label, self.Name)
+	end
+
+end

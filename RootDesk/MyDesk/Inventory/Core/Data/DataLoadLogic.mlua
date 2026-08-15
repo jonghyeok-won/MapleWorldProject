@@ -103,7 +103,22 @@ script DataLoadLogic extends Logic
 		end
 		wait(0.01)
 
+		if not _GearEnhanceDataLogic:Load() then
+			return false
+		end
+		wait(0.01)
+
+		if not _GearOptionPoolDataLogic:Load() then
+			return false
+		end
+		wait(0.01)
+
 		if not _SkillDataLogic:Load() then
+			return false
+		end
+		wait(0.01)
+
+		if not _StageDataLogic:Load() then
 			return false
 		end
 		wait(0.01)

@@ -13,20 +13,11 @@ script MonsterRewardLogic extends Logic
     @ExecSpace("ServerOnly")
     method void GrantExp(Entity killer, integer expAmount)
         -- Immediate EXP to whoever landed the killing blow (HitEvent.AttackerEntity).
-        if not isvalid(killer) or expAmount <= 0 then return end
-
-        -- EXP goes to whichever job the killer is currently acting as.
-        local jobCode = _PlayerLookupLogic:GetActiveJob(killer)
-        if jobCode == _PlayerJobCodeEnum.None then
-            log_warning("MonsterReward: killer has no unlocked job - exp dropped")
-            return
-        end
-
-        local job = killer.PlayerJob
-        if not isvalid(job) then return end
-
-        job:AddExp(jobCode, expAmount)
-        log("MonsterReward: granted exp=" .. tostring(expAmount) .. " to job " .. tostring(jobCode))
+        --
+        -- Delivery itself lives in PlayerRewardLogic, the single grant funnel - the active-job
+        -- resolution, the no-job warning and the grant log all come from there now. Keeping
+        -- this wrapper means Monster.mlua's call site is unchanged.
+        _PlayerRewardLogic:GrantExp(killer, expAmount, "MonsterKill")
     end
 
     @ExecSpace("ServerOnly")

@@ -1,0 +1,173 @@
+@Logic
+script GearEnhanceDataLogic extends DataSetLogic
+
+	-- Loads GearEnhanceDataSet, keyed by (Pool, Level).
+	--
+	-- The important part is CumulativeTable: a +12 item's bonus is the sum of rows 1..12, and
+	-- that sum is needed on every stat rebuild. Summing rows per query would make this the hot
+	-- path, so the running total for every level is computed ONCE here at load time and the
+	-- calculator just looks it up.
+
+	-- TableData[pool][level] -> GearEnhanceData (the single step's increment + odds + cost)
+	property table TableData = {}
+
+	-- CumulativeTable[pool][level] -> GearStatStruct (rows 1..level already summed)
+	property table CumulativeTable = {}
+
+	-- MaxLevelTable[pool] -> highest authored level for that pool
+	property table MaxLevelTable = {}
+
+	method boolean Load()
+		-- Mirrors GearUpgradeDataLogic:Load - registered in DataLoadLogic:LoadDataSet_2.
+		if self:IsInit() then
+			return true
+		end
+		self:Inner_Start()
+
+		local tableData = {}
+		local maxLevelTable = {}
+		self.TableData = tableData
+		self.MaxLevelTable = maxLevelTable
+		self.CumulativeTable = {}
+
+		local dataSet = _DataService:GetTable("GearEnhanceDataSet")
+		if dataSet == nil then
+			log_error("GearEnhanceDataSet not found.")
+			return false
+		end
+
+		local optionColumnCount = self:CountOptionColumns(dataSet)
+
+		for i, row in ipairs(dataSet:GetAllRow()) do
+			local data = GearEnhanceData()
+			if data:Init(row, optionColumnCount) then
+				local pool = data.Pool
+				if tableData[pool] == nil then
+					tableData[pool] = {}
+				end
+
+				if tableData[pool][data.Level] ~= nil then
+					log_warning(string.format("GearEnhanceDataSet duplicate (pool=%s, level=%d). Skipping.",
+						pool, data.Level))
+				else
+					tableData[pool][data.Level] = data
+					if maxLevelTable[pool] == nil or data.Level > maxLevelTable[pool] then
+						maxLevelTable[pool] = data.Level
+					end
+				end
+			end
+
+			self:Inner_Wait()
+		end
+
+		self:BuildCumulativeTable()
+
+		log(string.format("[GearEnhanceDataLogic] loaded %d pool(s), %d option column pair(s)",
+			_Util:TableLen(tableData), optionColumnCount))
+
+		self:Inner_End()
+		return true
+	end
+
+	method integer CountOptionColumns(any dataSet)
+		-- Counts how many OptionTypeN/ValueN column PAIRS the CSV header declares, so the row
+		-- parser stops before touching a missing column.
+		--
+		-- Reads the header list rather than probing with GetColumn: asking for a column that
+		-- does not exist RAISES [LEA-3011] NotFound instead of returning nil.
+		---@type UserDataSet
+		local ds = dataSet
+
+		local present = {}
+		for _, columnName in ipairs(ds.Columns:ToTable()) do
+			present[columnName] = true
+		end
+
+		local count = 0
+		while present[string.format("OptionType%d", count + 1)] and present[string.format("Value%d", count + 1)] do
+			count += 1
+		end
+
+		return count
+	end
+
+	method void BuildCumulativeTable()
+		-- Pre-sums rows 1..N for every pool so the stat calculator is a table lookup.
+		--
+		-- A gap in the levels (1, 2, 4 with no 3) stops the chain at the gap: continuing past
+		-- it would silently hand out level 4's bonus to an item the data says cannot reach it.
+		local cumulativeTable = {}
+		self.CumulativeTable = cumulativeTable
+
+		for pool, levelTable in pairs(self.TableData) do
+			local perLevel = {}
+			cumulativeTable[pool] = perLevel
+
+			local running = GearStatStruct()
+			running:Reset()
+
+			local level = 1
+			while levelTable[level] ~= nil do
+				---@type GearEnhanceData
+				local stepData = levelTable[level]
+				stepData:AccumulateOptions(running)
+
+				-- Snapshot: later levels keep accumulating into `running`, so each level needs
+				-- its own copy rather than a shared reference.
+				local snapshot = GearStatStruct()
+				snapshot:Reset()
+				snapshot:AddStruct(running)
+				perLevel[level] = snapshot
+
+				level += 1
+			end
+
+			local authoredMax = self.MaxLevelTable[pool] or 0
+			if level - 1 < authoredMax then
+				log_warning(string.format(
+					"[GearEnhanceDataLogic] pool '%s' has a level gap: contiguous up to %d but rows exist up to %d. Levels past the gap are unreachable.",
+					pool, level - 1, authoredMax))
+			end
+		end
+	end
+
+	method GearEnhanceData GetStepData(string pool, integer level)
+		-- The single attempt that takes an item from (level-1) to level. nil when the pool or
+		-- level is not authored, which is how "cannot enhance further" is expressed.
+		if _Util:IsNilorEmptyString(pool) then
+			return nil
+		end
+
+		local levelTable = self.TableData[pool]
+		if levelTable == nil then
+			return nil
+		end
+
+		return levelTable[level]
+	end
+
+	method GearStatStruct GetCumulativeOptions(string pool, integer level)
+		-- Pre-summed bonus of rows 1..level. nil when nothing applies (level 0, unknown pool),
+		-- so the caller can skip without allocating.
+		if level <= 0 or _Util:IsNilorEmptyString(pool) then
+			return nil
+		end
+
+		local perLevel = self.CumulativeTable[pool]
+		if perLevel == nil then
+			return nil
+		end
+
+		return perLevel[level]
+	end
+
+	method integer GetMaxLevel(string pool)
+		-- Highest authored level for a pool; 0 when the pool has no rows at all.
+		if _Util:IsNilorEmptyString(pool) then
+			return 0
+		end
+
+		return self.MaxLevelTable[pool] or 0
+	end
+
+end

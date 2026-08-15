@@ -1,0 +1,217 @@
+@Logic
+script PlayerRewardLogic extends Logic
+
+    -- The single place that hands anything to a player: EXP, currency, items.
+    --
+    -- Not to be confused with RewardCalcLogic, which owns "HOW MUCH" (meso variance, drop
+    -- rolls, rate bonuses). This owns "actually give it, and tell me whether it worked".
+    -- Formula -> RewardCalcLogic; delivery -> here.
+    --
+    -- Before this existed the delivery step was written three separate times:
+    --   MonsterRewardLogic  job:AddExp(...)                      (monster kill)
+    --   DropPickupLogic     resource:AddResource / TryAddItem     (ground pickup)
+    --   ItemUseLogic        resource:AddResource / job:AddExp     (consumable)
+    -- None of them knew about the others, so "grant" had no single owner: any global rule
+    -- (event multiplier, VIP bonus, reward log, anti-cheat cap) had to be pasted into each.
+    --
+    -- Everything here is ServerOnly. A client never grants itself anything.
+
+    property boolean IsVerboseLog = true
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantExp(Entity playerEntity, integer amount, string reason)
+        -- EXP to the player's currently active job. False when nothing was granted.
+        if not isvalid(playerEntity) or amount == nil or amount <= 0 then
+            return false
+        end
+
+        local jobCode = _PlayerLookupLogic:GetActiveJob(playerEntity)
+        if jobCode == _PlayerJobCodeEnum.None then
+            log_warning(string.format("[PlayerReward] exp dropped, no unlocked job (reason=%s)", tostring(reason)))
+            return false
+        end
+
+        local playerJob = playerEntity.PlayerJob
+        if not isvalid(playerJob) then
+            return false
+        end
+
+        -- AddExp silently caps at max level - the accumulated EXP simply does not move.
+        -- Reporting that as a successful grant would make the reward log lie, and an offline
+        -- / mail claim would mark itself consumed for EXP the player never received. So the
+        -- result is measured rather than assumed.
+        local before = playerJob.JobAccExps[jobCode] or 0
+        playerJob:AddExp(jobCode, amount)
+        local after = playerJob.JobAccExps[jobCode] or 0
+
+        if after == before then
+            log_warning(string.format("[PlayerReward] exp=%d not applied (job %d is at max level) reason=%s",
+                amount, jobCode, tostring(reason)))
+            return false
+        end
+
+        self:LogGrant(playerEntity, string.format("exp=%d job=%d", amount, jobCode), reason)
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantResource(Entity playerEntity, integer resourceType, integer amount, string reason)
+        -- Currency / any ResourceTypeEnum value.
+        if not isvalid(playerEntity) or amount == nil or amount <= 0 then
+            return false
+        end
+        if resourceType == nil or resourceType <= 0 then
+            return false
+        end
+
+        local playerResource = playerEntity.PlayerResource
+        if not isvalid(playerResource) then
+            return false
+        end
+
+        playerResource:AddResource(resourceType, amount)
+        self:LogGrant(playerEntity, string.format("resource type=%d amount=%d", resourceType, amount), reason)
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantItem(Entity playerEntity, integer itemId, integer itemCount, string reason)
+        -- One item stack, routed through ItemFactoryLogic so capacity / stacking / expiry
+        -- rules still apply. Returns false when the inventory refused it - callers that can
+        -- put the reward back (a ground drop, a mail claim) MUST check this.
+        if not isvalid(playerEntity) or itemId == nil or itemId <= 0 then
+            return false
+        end
+        if itemCount == nil or itemCount <= 0 then
+            return false
+        end
+
+        local pc = playerEntity.PlayerComponent
+        if not isvalid(pc) then
+            return false
+        end
+
+        local createParam = ItemCreateParamStruct()
+        createParam:Set(itemId, itemCount, nil)
+
+        local resultStruct = ItemCreateResultStruct()
+        local errorCode = _ItemFactoryLogic:TryAddItem(pc.UserId, createParam, resultStruct)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            log_warning(string.format("[PlayerReward] item grant failed. itemId=%d count=%d code=%s reason=%s",
+                itemId, itemCount, tostring(errorCode), tostring(reason)))
+            return false
+        end
+
+        self:LogGrant(playerEntity, string.format("item id=%d x%d", itemId, itemCount), reason)
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantBundle(Entity playerEntity, table bundle, string reason)
+        -- Grants a whole reward package in one call. This is the shape offline / mail /
+        -- quest rewards hand over, so those systems never talk to the inventory or the
+        -- resource component directly.
+        --
+        --   bundle = {
+        --       Exp       = 1200,
+        --       Resources = { [_ResourceTypeEnum.Meso] = 5000 },
+        --       Items     = { { ItemId = 60001, Count = 1 }, ... },
+        --   }
+        --
+        -- Returns false if ANY part failed. Parts that succeeded stay granted - this is
+        -- deliberately not atomic, because the inventory can legitimately reject items while
+        -- currency and EXP still belong to the player. A caller that needs all-or-nothing
+        -- must check capacity before calling.
+        if not isvalid(playerEntity) or bundle == nil then
+            return false
+        end
+
+        local allOk = true
+
+        if bundle.Exp ~= nil and bundle.Exp > 0 then
+            if not self:GrantExp(playerEntity, bundle.Exp, reason) then
+                allOk = false
+            end
+        end
+
+        if bundle.Resources ~= nil then
+            for resourceType, amount in pairs(bundle.Resources) do
+                if not self:GrantResource(playerEntity, resourceType, amount, reason) then
+                    allOk = false
+                end
+            end
+        end
+
+        if bundle.Items ~= nil then
+            for _, entry in ipairs(bundle.Items) do
+                if not self:GrantItem(playerEntity, entry.ItemId, entry.Count, reason) then
+                    allOk = false
+                end
+            end
+        end
+
+        return allOk
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean GrantItemsAtomic(Entity playerEntity, table items, string reason)
+        -- All-or-nothing item grant, for rewards that must not be partially delivered
+        -- (mail / offline claim / quest completion): if ANY item does not fit, nothing is
+        -- created and the caller can leave the reward unclaimed.
+        --
+        -- items = { { ItemId = 60001, Count = 1 }, ... }
+        --
+        -- Uses the factory's TryAddMultipleItems, which simulates the whole list first and
+        -- only commits when every entry passed. Re-implementing that capacity check here
+        -- would drift from the real rule, so it is delegated rather than duplicated.
+        if not isvalid(playerEntity) or items == nil then
+            return true
+        end
+
+        local pc = playerEntity.PlayerComponent
+        if not isvalid(pc) then
+            return false
+        end
+
+        local paramList = {}
+        for _, entry in ipairs(items) do
+            if entry.ItemId ~= nil and entry.ItemId > 0 and entry.Count ~= nil and entry.Count > 0 then
+                local param = ItemCreateParamStruct()
+                param:Set(entry.ItemId, entry.Count, nil)
+                table.insert(paramList, param)
+            end
+        end
+
+        if #paramList == 0 then
+            return true
+        end
+
+        local resultStruct = ItemCreateResultStruct()
+        local errorCode = _ItemFactoryLogic:TryAddMultipleItems(pc.UserId, paramList, resultStruct)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            log_warning(string.format("[PlayerReward] atomic item grant failed (%d entries). code=%s reason=%s",
+                #paramList, tostring(errorCode), tostring(reason)))
+            return false
+        end
+
+        self:LogGrant(playerEntity, string.format("items x%d (atomic)", #paramList), reason)
+        return true
+    end
+
+    method void LogGrant(Entity playerEntity, string what, string reason)
+        -- One log line for every grant in the game. Having them all in one format is the
+        -- point: reward bugs are otherwise invisible until a player complains.
+        if not self.IsVerboseLog then
+            return
+        end
+
+        local name = "?"
+        local pc = playerEntity.PlayerComponent
+        if isvalid(pc) then
+            name = pc.Nickname
+        end
+
+        log(string.format("[PlayerReward] %s <- %s (%s)", name, what, tostring(reason)))
+    end
+
+end

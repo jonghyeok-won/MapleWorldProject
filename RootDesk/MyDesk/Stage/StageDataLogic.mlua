@@ -1,0 +1,94 @@
+@Logic
+script StageDataLogic extends DataSetLogic
+
+	-- Loads StageDataSet, keyed by packed StageId.
+	--
+	-- Also keeps a MapId -> StageId index so entering a map can resolve which stage the player
+	-- is standing in without the map having to know its own stage number.
+
+	property table TableData = {}
+
+	property table MapIndex = {}
+
+	property integer MaxStageId = 0
+
+	method boolean Load()
+		if self:IsInit() then
+			return true
+		end
+		self:Inner_Start()
+
+		local tableData = {}
+		local mapIndex = {}
+		self.TableData = tableData
+		self.MapIndex = mapIndex
+		self.MaxStageId = 0
+
+		local dataSet = _DataService:GetTable("StageDataSet")
+		if dataSet == nil then
+			log_error("StageDataSet not found.")
+			return false
+		end
+
+		for i, row in ipairs(dataSet:GetAllRow()) do
+			local data = StageData()
+			if data:Init(row) then
+				if tableData[data.StageId] ~= nil then
+					log_warning("StageDataSet duplicate stage " .. _StageLogic:Format(data.StageId))
+				else
+					tableData[data.StageId] = data
+					if not _Util:IsNilorEmptyString(data.MapId) then
+						mapIndex[data.MapId] = data.StageId
+					end
+					self.MaxStageId = _StageLogic:Max(self.MaxStageId, data.StageId)
+				end
+			end
+
+			self:Inner_Wait()
+		end
+
+		log(string.format("[StageDataLogic] loaded %d stage(s), highest authored = %s",
+			_Util:TableLen(tableData), _StageLogic:Format(self.MaxStageId)))
+
+		self:Inner_End()
+		return true
+	end
+
+	method StageData GetData(integer stageId)
+		-- nil when the stage is not authored.
+		if stageId == nil or stageId <= 0 then
+			return nil
+		end
+		return self.TableData[stageId]
+	end
+
+	method integer GetStageIdByMapId(string mapId)
+		-- Which stage a map belongs to; 0 when the map is not part of any stage (lobby, town).
+		if _Util:IsNilorEmptyString(mapId) then
+			return 0
+		end
+		return self.MapIndex[mapId] or 0
+	end
+
+	method StageData GetBestAvailableData(integer stageId)
+		-- The stage's own row, or the highest authored stage at or below it.
+		--
+		-- Offline rewards need SOME row even if the player's recorded stage was removed from the
+		-- dataset or the data is mid-edit. Falling back downward pays the player less than they
+		-- earned rather than more, which is the safe direction for a reward.
+		local exact = self:GetData(stageId)
+		if exact ~= nil then
+			return exact
+		end
+
+		local bestId = 0
+		for id, _ in pairs(self.TableData) do
+			if id <= stageId and id > bestId then
+				bestId = id
+			end
+		end
+
+		return self:GetData(bestId)
+	end
+
+end

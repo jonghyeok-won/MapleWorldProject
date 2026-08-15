@@ -55,11 +55,32 @@ script PlayerJob extends Component
 	end
 
 	@ExecSpace("ServerOnly")
-	method void SaveToDB(table saveData)
+	method void OnSavedToDB(table successKeySet, table contributedKeys)
+		-- Re-dirties this key when storage did not confirm it, so the next flush retries.
+		-- Doing nothing on success is deliberate: a setter that fired during the round trip
+		-- has already set IsSaveDB back to true, and we must not undo that.
+		local myKey = self.DataStorageKey
+
+		if contributedKeys == nil or contributedKeys[myKey] ~= true then
+			return
+		end
+
+		if successKeySet ~= nil and successKeySet[myKey] == true then
+			return
+		end
+
+		self.IsSaveDB = true
+	end
+
+	@ExecSpace("ServerOnly")
+	method void SaveToDB(table saveData, table contributedKeys)
+		-- Clears the dirty flag at SERIALIZE time and records participation in this save.
+		-- Previously the flag was never cleared at all, so every flush re-serialized the whole
+		-- job table for the rest of the session - pure DataStorage Credit burn.
 		if self.IsSaveDB == false then
 			return
 		end
-		
+
 		local dbTable = {}
 		
 		local jobAccExpsStr = self:SerializeJobAccExps()
@@ -82,6 +103,11 @@ script PlayerJob extends Component
 		end
 		
 		saveData[self.DataStorageKey] = dbString
+
+		self.IsSaveDB = false
+		if contributedKeys ~= nil then
+			contributedKeys[self.DataStorageKey] = true
+		end
 	end
 
 	method string SerializeJobAccExps()

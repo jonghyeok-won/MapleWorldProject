@@ -1,0 +1,146 @@
+@Component
+script PlayerOfflineReward extends Component
+
+    -- Tracks when this player was last online and what is waiting to be claimed.
+    --
+    -- The pending amounts are computed ONCE at login (OfflineRewardLogic) and stored, rather
+    -- than being recomputed whenever the claim window opens. That matters because the numbers
+    -- depend on elapsed time: recomputing on open would keep growing the reward while the
+    -- player stares at the window, and reopening it after claiming would pay again.
+    --
+    -- LastOnlineSec is UTC seconds and is stamped on logout AND on every periodic save, so a
+    -- crash or a dropped connection cannot inflate the offline window to "since last clean
+    -- logout" - at worst the player loses one save interval of credit.
+
+    @TargetUserSync property integer LastOnlineSec = 0
+
+    -- Pending (unclaimed) reward. All zero = nothing to claim.
+    @TargetUserSync property integer PendingExp = 0
+    @TargetUserSync property integer PendingMeso = 0
+    @TargetUserSync property integer PendingSeconds = 0
+    @TargetUserSync property integer PendingStageId = 0
+    @TargetUserSync property boolean PendingSubscribed = false
+
+    property string DataStorageKey = "PlayerOffline"
+
+    property boolean IsSaveDB = false
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            local dbTable = _HttpService:JSONDecode(storageData.Value)
+            self.LastOnlineSec = math.tointeger(tonumber(dbTable["LO"])) or 0
+
+            -- A reward that was calculated but never claimed survives relogin. Without this a
+            -- player who closed the game on the claim window would simply lose it.
+            self.PendingExp = math.tointeger(tonumber(dbTable["PE"])) or 0
+            self.PendingMeso = math.tointeger(tonumber(dbTable["PM"])) or 0
+            self.PendingSeconds = math.tointeger(tonumber(dbTable["PS"])) or 0
+            self.PendingStageId = math.tointeger(tonumber(dbTable["PT"])) or 0
+
+            -- The rate the reward was BANKED at, not the player's rate right now. Without
+            -- restoring it, a subscriber who relogs before claiming sees their 70% reward
+            -- labelled "50%" - the claim window reads this field directly.
+            self.PendingSubscribed = (math.tointeger(tonumber(dbTable["PB"])) or 0) == 1
+        end
+
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData, table contributedKeys)
+        if self.IsSaveDB == false then
+            return
+        end
+
+        local dbTable = {}
+        dbTable["LO"] = self.LastOnlineSec
+        if self.PendingSeconds > 0 then
+            dbTable["PE"] = self.PendingExp
+            dbTable["PM"] = self.PendingMeso
+            dbTable["PS"] = self.PendingSeconds
+            dbTable["PT"] = self.PendingStageId
+            -- Stored as 1/0 rather than a JSON boolean so the load path can stay on the same
+            -- tonumber/math.tointeger shape every other field uses.
+            dbTable["PB"] = self.PendingSubscribed and 1 or 0
+        end
+
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void StampOnline()
+        -- Marks "the player was here at this moment". Called on the periodic save and on
+        -- logout, so the offline window is measured from the last time we KNOW they were
+        -- present rather than from the last graceful exit.
+        self.LastOnlineSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void AddPending(integer expAmount, integer mesoAmount, integer seconds, integer stageId, boolean subscribed)
+        -- Adds a freshly settled stretch on top of whatever is still unclaimed.
+        --
+        -- ACCUMULATES rather than overwrites. Each settlement covers a real absence, so a
+        -- player who banks a reward, plays, logs out and comes back a day later has earned
+        -- both stretches - the earlier "keep the old record and drop the new stretch" rule
+        -- silently punished anyone who postponed pressing claim.
+        --
+        -- No ceiling on the total: the 24h cap belongs on each individual stretch
+        -- (GetOfflineSeconds), and capping the accumulated sum would re-introduce exactly the
+        -- "waiting to claim costs you" problem this replaced.
+        self.PendingExp = self.PendingExp + expAmount
+        self.PendingMeso = self.PendingMeso + mesoAmount
+        self.PendingSeconds = self.PendingSeconds + seconds
+
+        -- Stage and rate are single-value labels over a possibly multi-stretch total, so they
+        -- take the newest stretch's values. The PAYOUT already has each stretch's own stage
+        -- and rate baked in; only the caption is an approximation.
+        self.PendingStageId = stageId
+        self.PendingSubscribed = subscribed
+
+        self.IsSaveDB = true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void ClearPending()
+        self.PendingExp = 0
+        self.PendingMeso = 0
+        self.PendingSeconds = 0
+        self.PendingStageId = 0
+        self.PendingSubscribed = false
+        self.IsSaveDB = true
+    end
+
+    method boolean HasPending()
+        return self.PendingSeconds > 0 and (self.PendingExp > 0 or self.PendingMeso > 0)
+    end
+
+end

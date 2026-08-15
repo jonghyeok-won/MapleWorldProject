@@ -30,6 +30,11 @@ script ItemGearData
 	-- Total number of upgrade attempts this gear allows. 0 = not upgradable.
 	property integer UpgradeCountMax = 0
 
+	-- Highest star-force level this gear allows. 0 = not enhanceable at all.
+	-- The enhance table can independently run out of rows first, so the effective ceiling is
+	-- whichever of the two is reached sooner.
+	property integer EnhanceMax = 0
+
 	-- Which upgrade / enhance / potential table this gear draws from ("Weapon"/"Armor"/"Acc").
 	-- Optional in the CSV - GetOptionPool falls back to the gear category when it is blank.
 	property string OptionPool = ""
@@ -111,6 +116,8 @@ script ItemGearData
 		self.Matk = math.tointeger(tonumber(row:GetItem("Matk"))) or 0
 
 		self.UpgradeCountMax = math.tointeger(tonumber(row:GetItem("UpgradeCountMax"))) or 0
+
+		self.EnhanceMax = math.tointeger(tonumber(row:GetItem("EnhanceMax"))) or 0
 
 		self.OptionPool = row:GetItem("OptionPool")
 		if self.OptionPool == nil then

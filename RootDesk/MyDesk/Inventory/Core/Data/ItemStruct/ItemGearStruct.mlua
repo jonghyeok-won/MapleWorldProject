@@ -5,8 +5,7 @@ script ItemGearStruct
 
 	property integer Grade = 0
 
-	-- Star-force style enhancement level. Phase 4 fills this in; the field exists now so the
-	-- 'G' serialization layout is final and no save written in between needs migrating.
+	-- Star-force style enhancement level.
 	property integer EnhanceLevel = 0
 
 	-- Number of upgrade attempts that succeeded on this item instance.
@@ -17,12 +16,55 @@ script ItemGearStruct
 	-- deserialize to -1, so they must NOT be read as "0 attempts left".
 	property integer UpgradeRemain = -1
 
+	-- Rolled potential lines (잠재능력). nil until this item has ever been rolled, so an
+	-- untouched item allocates nothing and serializes no 'P' key.
+	property any Potential = nil
+
+	-- Rolled bonus-option lines (추가옵션). Same shape and same struct type as Potential -
+	-- they differ only in which pool Kind they roll from and which key they save under.
+	property any BonusOption = nil
+
+	method GearOptionLinesStruct GetOrCreatePotential()
+		-- The potential container, allocated on first use. Use this when about to WRITE lines.
+		if self.Potential == nil then
+			local lines = GearOptionLinesStruct()
+			lines:Reset()
+			self.Potential = lines
+		end
+		return self.Potential
+	end
+
+	method GearOptionLinesStruct GetOrCreateBonusOption()
+		-- The bonus-option container, allocated on first use.
+		if self.BonusOption == nil then
+			local lines = GearOptionLinesStruct()
+			lines:Reset()
+			self.BonusOption = lines
+		end
+		return self.BonusOption
+	end
+
 	method void CopyFrom(ItemGearStruct other)
 		self.IsAttached = other.IsAttached
 		self.Grade = other.Grade
 		self.EnhanceLevel = other.EnhanceLevel
 		self.UpgradeApplied = other.UpgradeApplied
 		self.UpgradeRemain = other.UpgradeRemain
+
+		self.Potential = self:CloneLines(other.Potential)
+		self.BonusOption = self:CloneLines(other.BonusOption)
+	end
+
+	method any CloneLines(any sourceLines)
+		-- Deep-copies one rolled-line container, preserving nil. Without this an item clone
+		-- would share its lines with the original and a re-roll would mutate both.
+		if sourceLines == nil then
+			return nil
+		end
+
+		---@type GearOptionLinesStruct
+		local lines = sourceLines
+		return lines:Clone()
 	end
 
 	method ItemGearStruct Clone()
@@ -49,10 +91,14 @@ script ItemGearStruct
 	method boolean Deserialize(table dbItem)
 		--[[
 			'G' layout : "Grade,EnhanceLevel,UpgradeApplied,UpgradeRemain"
+			'P' layout : "Grade,optType,value,optType,value,..."   (potential)
+			'B' layout : same as 'P'                               (bonus options)
 
-			Saves written before the extra fields existed hold only "Grade". Every field past
-			index 1 falls back to its default here, so old saves load unchanged and need no
-			migration pass.
+			Saves written before a given key existed simply do not carry it, and every field
+			past index 1 of 'G' falls back to its default, so old saves load unchanged and
+			need no migration pass. 'P' and 'B' are separate keys rather than extra 'G'
+			fields because their line count is variable - packing them into a fixed-index
+			list would break parsing the moment a roll produced a different number of lines.
 		]]
 
 		local hasDeserializedData = false
@@ -74,7 +120,37 @@ script ItemGearStruct
 			hasDeserializedData = true
 		end
 
+		if self:DeserializeLines(dbItem['P'], true) then
+			hasDeserializedData = true
+		end
+
+		if self:DeserializeLines(dbItem['B'], false) then
+			hasDeserializedData = true
+		end
+
 		return hasDeserializedData
+	end
+
+	method boolean DeserializeLines(string dbString, boolean isPotential)
+		-- Parses one rolled-line key. Only allocates the container when the key actually
+		-- carried data, so an item with no rolls keeps both fields nil.
+		if _Util:IsNilorEmptyString(dbString) then
+			return false
+		end
+
+		local lines = GearOptionLinesStruct()
+		lines:Reset()
+		if not lines:FromDBString(dbString) then
+			return false
+		end
+
+		if isPotential then
+			self.Potential = lines
+		else
+			self.BonusOption = lines
+		end
+
+		return true
 	end
 
 	method boolean Serialize(table dbItem)
@@ -93,7 +169,27 @@ script ItemGearStruct
 			dbItem['G'] = tostring(self.Grade)
 		end
 
+		-- ToDBString returns nil for an empty container, so an unrolled item writes no key.
+		self:SerializeLines(dbItem, 'P', self.Potential)
+		self:SerializeLines(dbItem, 'B', self.BonusOption)
+
 		return true
+	end
+
+	method void SerializeLines(table dbItem, string key, any sourceLines)
+		-- Writes one rolled-line key, or nothing at all when there is nothing to write.
+		if sourceLines == nil then
+			return
+		end
+
+		---@type GearOptionLinesStruct
+		local lines = sourceLines
+		local dbString = lines:ToDBString()
+		if dbString == nil then
+			return
+		end
+
+		dbItem[key] = dbString
 	end
 
 end

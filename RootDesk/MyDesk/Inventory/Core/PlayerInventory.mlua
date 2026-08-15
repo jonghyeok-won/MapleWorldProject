@@ -86,11 +86,33 @@ script PlayerInventory extends Component
 	end
 
 	@ExecSpace("ServerOnly")
-	method void SaveToDB(table saveData)
+	method void OnSavedToDB(table successKeySet, table contributedKeys)
+		-- Re-dirties this key when storage did not confirm it, so the next flush retries.
+		-- Doing nothing on success is deliberate: a mutation that fired during the round trip
+		-- has already set IsSaveDB back to true, and we must not undo that.
+		local myKey = _GMInventoryToolLogic.StorageName
+
+		if contributedKeys == nil or contributedKeys[myKey] ~= true then
+			return
+		end
+
+		if successKeySet ~= nil and successKeySet[myKey] == true then
+			return
+		end
+
+		self.IsSaveDB = true
+	end
+
+	@ExecSpace("ServerOnly")
+	method void SaveToDB(table saveData, table contributedKeys)
+		-- Clears the dirty flag at SERIALIZE time and records participation in this save.
+		-- Previously the flag was never cleared, so once the player touched anything the whole
+		-- inventory JSON was re-sent on every flush for the rest of the session. This is the
+		-- largest payload of all the player domains, so it was also the most expensive.
 		if self.IsSaveDB == false then
 			return
 		end
-		
+
 		local dbTable = {}
 		
 		local dbItems = {}
@@ -118,6 +140,11 @@ script PlayerInventory extends Component
 		end
 		
 		saveData[_GMInventoryToolLogic.StorageName] = dbString
+
+		self.IsSaveDB = false
+		if contributedKeys ~= nil then
+			contributedKeys[_GMInventoryToolLogic.StorageName] = true
+		end
 	end
 
 	@ExecSpace("Client")

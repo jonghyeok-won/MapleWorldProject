@@ -1,0 +1,117 @@
+@Component
+script PlayerSubscription extends Component
+
+    -- Paid monthly subscription state.
+    --
+    -- THE FEATURE IS NOT BUILT YET. This exists now because the offline-reward rate depends on
+    -- it (70% subscribed / 50% not), and a boolean scattered through the reward math would be
+    -- far harder to hook up later than one component with one question:
+    --
+    --     _PlayerSubscription:IsActive()
+    --
+    -- WHEN THE REAL PURCHASE FLOW LANDS: the only thing that must change is who calls
+    -- Activate(). Verify the purchase server-side (MSW world item / receipt), then call it.
+    -- Nothing that READS IsActive needs to be touched.
+    --
+    -- ExpireSec is UTC seconds. 0 = never subscribed. Stored so the state survives relogin
+    -- and so an expiry that passes while offline resolves correctly on the next login.
+
+    @TargetUserSync property integer ExpireSec = 0
+
+    property string DataStorageKey = "PlayerSub"
+
+    property boolean IsSaveDB = false
+
+    @ExecSpace("ServerOnly")
+    method void LoadFromDB(table loadKeys)
+        table.insert(loadKeys, self.DataStorageKey)
+    end
+
+    @ExecSpace("ServerOnly")
+    method boolean OnLoadedDataFromDB(table loadedData)
+        ---@type DataStorageItem
+        local storageData = loadedData[self.DataStorageKey]
+        if storageData ~= nil and (_Util:IsNilorEmptyString(storageData.Value) == false) then
+            local dbTable = _HttpService:JSONDecode(storageData.Value)
+            self.ExpireSec = math.tointeger(tonumber(dbTable["Exp"])) or 0
+        end
+
+        return true
+    end
+
+    @ExecSpace("ServerOnly")
+    method void SaveToDB(table saveData, table contributedKeys)
+        if self.IsSaveDB == false then
+            return
+        end
+
+        local dbTable = {}
+        dbTable["Exp"] = self.ExpireSec
+        saveData[self.DataStorageKey] = _HttpService:JSONEncode(dbTable)
+
+        self.IsSaveDB = false
+        if contributedKeys ~= nil then
+            contributedKeys[self.DataStorageKey] = true
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method void OnSavedToDB(table successKeySet, table contributedKeys)
+        local myKey = self.DataStorageKey
+
+        if contributedKeys == nil or contributedKeys[myKey] ~= true then
+            return
+        end
+
+        if successKeySet ~= nil and successKeySet[myKey] == true then
+            return
+        end
+
+        self.IsSaveDB = true
+    end
+
+    method boolean IsActive()
+        -- The single question the rest of the game asks. Returns false today for every player,
+        -- because nothing calls Activate yet.
+        if self.ExpireSec <= 0 then
+            return false
+        end
+
+        local nowSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+        return self.ExpireSec > nowSec
+    end
+
+    method integer GetRemainSeconds()
+        -- For a "subscription ends in N days" display. 0 when inactive.
+        if not self:IsActive() then
+            return 0
+        end
+        return self.ExpireSec - math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void Activate(integer durationSec)
+        -- Grants (or extends) the subscription. THIS IS THE ONLY PLACE the real purchase flow
+        -- needs to call once it exists - and it must be called only AFTER a server-side
+        -- verified purchase, never from a client request.
+        --
+        -- Extends from the current expiry when still active, so buying early does not burn the
+        -- remaining days.
+        if durationSec == nil or durationSec <= 0 then
+            return
+        end
+
+        local nowSec = math.floor(_DateTimeLogic:GetTimeElapsedWithoutOffset() / 1000)
+        local base = nowSec
+        if self.ExpireSec > nowSec then
+            base = self.ExpireSec
+        end
+
+        self.ExpireSec = base + durationSec
+        self.IsSaveDB = true
+
+        log(string.format("[Subscription] %s active until %d (+%ds)",
+            self.Entity.Name, self.ExpireSec, durationSec))
+    end
+
+end

@@ -1,0 +1,227 @@
+@Logic
+script GearOptionRollLogic extends Logic
+
+    -- Server-authoritative rolling of potential (잠재능력) and bonus options (추가옵션).
+    --
+    -- ONE code path serves both. They differ only in three inputs - which pool Kind to draw
+    -- from, how many lines to roll, and which grade tier - so a third rolled-line system
+    -- later is a new Kind string plus a new Request wrapper, not a new roll implementation.
+    --
+    -- The kind travels over RPC as a plain string because engine enums cannot cross the
+    -- server/client boundary. GearOptionPoolDataLogic owns the two valid values.
+
+    property integer PotentialLineCount = 3
+
+    property integer BonusLineCount = 2
+
+    property integer PotentialRerollCost = 5000
+
+    property integer BonusRerollCost = 3000
+
+    -- Grade used when an item has never had potential rolled and its master row declares no
+    -- DefaultGrade. Rare is the lowest tier that has authored pool rows.
+    property integer FallbackPotentialGrade = 1
+
+    @ExecSpace("Server")
+    method void RequestRerollPotential(string guid)
+        -- Client entry point for a potential re-roll.
+        self:HandleRerollRequest(guid, _GearOptionPoolDataLogic.KindPotential, senderUserId)
+    end
+
+    @ExecSpace("Server")
+    method void RequestRerollBonusOption(string guid)
+        -- Client entry point for a bonus-option re-roll.
+        self:HandleRerollRequest(guid, _GearOptionPoolDataLogic.KindBonus, senderUserId)
+    end
+
+    @ExecSpace("ServerOnly")
+    method void HandleRerollRequest(string guid, string kind, string forUserId)
+        -- Shared request plumbing. forUserId comes from senderUserId, which the server assigns
+        -- and a client cannot forge, so a player can only ever re-roll its own item.
+        local user = _UserService:GetUserEntityByUserId(forUserId)
+        if not isvalid(user) then
+            return
+        end
+
+        local errorCode = self:RerollOptions(user, guid, kind)
+        if errorCode ~= _ErrorCodeEnum.Success then
+            _ErrorCodeEnum:ErrorLogInServer(forUserId, errorCode, " GearOptionRollLogic")
+            self:SendRerollErrorToClient(errorCode, forUserId)
+        end
+    end
+
+    @ExecSpace("ServerOnly")
+    method integer RerollOptions(Entity playerEntity, string guid, string kind)
+        -- Charges, rolls, and commits one re-roll. Re-rolling an EQUIPPED item is allowed:
+        -- nothing is destroyed here, and NotifyGearChanged invalidates the cached stat total
+        -- so the new lines take effect immediately.
+        local inven = playerEntity.PlayerInventory
+        if not isvalid(inven) then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return _ErrorCodeEnum.Item_CannotFind
+        end
+
+        if itemStruct.Lock then
+            return _ErrorCodeEnum.Item_Locked
+        end
+
+        local gearData = itemStruct:GetGearData()
+        if gearData == nil then
+            return _ErrorCodeEnum.Item_InvalidCategory
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return _ErrorCodeEnum.Item_InvalidGearStruct
+        end
+
+        local isPotential = (kind == _GearOptionPoolDataLogic.KindPotential)
+        local pool = gearData:GetOptionPool()
+        local grade = self:ResolveGrade(gearStruct, gearData, isPotential)
+        local lineCount = self:GetLineCount(isPotential)
+
+        -- Reject before charging when nothing could be rolled anyway.
+        if not _GearOptionPoolDataLogic:HasPool(kind, pool, grade) then
+            return _ErrorCodeEnum.Item_InvalidData
+        end
+
+        local cost = self:GetRerollCost(isPotential)
+        local resource = self:GetMesoResource(playerEntity)
+        if resource == nil then
+            return _ErrorCodeEnum.Invalid_Component
+        end
+
+        if cost > 0 and not resource:Consume(cost) then
+            return _ErrorCodeEnum.Item_LackCount
+        end
+
+        -- Roll into a scratch container first, so a failed roll cannot wipe the lines the
+        -- player already had after their meso was taken.
+        local rolled = GearOptionLinesStruct()
+        rolled:Reset()
+        if not _GearOptionPoolDataLogic:RollInto(kind, pool, grade, lineCount, rolled) then
+            log_error(string.format("[GearOptionRoll] roll produced nothing. kind=%s pool=%s grade=%d", kind, pool, grade))
+            return _ErrorCodeEnum.Item_InvalidData
+        end
+
+        local target = nil
+        if isPotential then
+            target = gearStruct:GetOrCreatePotential()
+        else
+            target = gearStruct:GetOrCreateBonusOption()
+        end
+        target:CopyFrom(rolled)
+
+        inven.IsSaveDB = true
+        inven:NotifyGearChanged(0)
+
+        log(string.format("[GearOptionRoll] guid=%s kind=%s pool=%s grade=%d -> %s",
+            guid, kind, pool, grade, target:GetLogString()))
+
+        self:SyncRerollResultToClient(guid, kind, target:ToDBString(), playerEntity.PlayerComponent.UserId)
+
+        return _ErrorCodeEnum.Success
+    end
+
+    method integer ResolveGrade(ItemGearStruct gearStruct, ItemGearData gearData, boolean isPotential)
+        -- Which pool tier to draw from.
+        --
+        -- Bonus options have no tiers, so they always use the None bucket. Potential keeps the
+        -- tier it already has (a re-roll re-rolls the lines, not the grade); a first roll
+        -- inherits the item's authored DefaultGrade.
+        if not isPotential then
+            return _GearGradeEnum.None
+        end
+
+        if gearStruct.Potential ~= nil then
+            ---@type GearOptionLinesStruct
+            local existing = gearStruct.Potential
+            if existing.Grade ~= _GearGradeEnum.None then
+                return existing.Grade
+            end
+        end
+
+        if gearData.DefaultGrade ~= nil and gearData.DefaultGrade ~= _GearGradeEnum.None then
+            return gearData.DefaultGrade
+        end
+
+        return self.FallbackPotentialGrade
+    end
+
+    method integer GetLineCount(boolean isPotential)
+        if isPotential then
+            return self.PotentialLineCount
+        end
+        return self.BonusLineCount
+    end
+
+    method integer GetRerollCost(boolean isPotential)
+        if isPotential then
+            return self.PotentialRerollCost
+        end
+        return self.BonusRerollCost
+    end
+
+    @ExecSpace("ServerOnly")
+    method ResourceBase GetMesoResource(Entity playerEntity)
+        local playerResource = playerEntity.PlayerResource
+        if not isvalid(playerResource) then
+            return nil
+        end
+
+        return playerResource:GetResource(_ResourceTypeEnum.Meso)
+    end
+
+    @ExecSpace("Client")
+    method void SyncRerollResultToClient(string guid, string kind, string linesDbString)
+        -- Mirrors the rolled lines onto the client's copy by replaying the same serialized
+        -- form the DB uses, so client and server can never disagree about the parse.
+        local player = _UserService.LocalPlayer
+        if not isvalid(player) then
+            return
+        end
+
+        local inven = player.PlayerInventory
+        if not isvalid(inven) then
+            return
+        end
+
+        ---@type ItemStruct
+        local itemStruct = inven.Items[guid]
+        if itemStruct == nil then
+            return
+        end
+
+        local gearStruct = itemStruct:GetGearStruct()
+        if gearStruct == nil then
+            return
+        end
+
+        local target = nil
+        if kind == _GearOptionPoolDataLogic.KindPotential then
+            target = gearStruct:GetOrCreatePotential()
+        else
+            target = gearStruct:GetOrCreateBonusOption()
+        end
+        target:FromDBString(linesDbString)
+
+        local modifiedEvt = InvenItemModifiedEvent()
+        modifiedEvt.GUIDs = { guid }
+        player:SendEvent(modifiedEvt)
+
+        inven:NotifyGearChanged(0)
+
+        log(string.format("[GearOptionRoll] client mirrored %s: %s", kind, target:GetLogString()))
+    end
+
+    @ExecSpace("Client")
+    method void SendRerollErrorToClient(integer errorCode)
+        _ErrorCodeEnum:ShowErrorMsg(errorCode)
+    end
+
+end

@@ -11,10 +11,13 @@ script InventoryUILogic extends Logic
 		-- behind every authored .ui group no matter what GroupOrder / GroupType it was given,
 		-- which is why the player HUD painted over the open inventory.
 		--
-		-- I and E share one guard: both are suppressed until this player's inventory has
-		-- finished its initial sync. The guard also nil-checks LocalPlayer, which the old
-		-- inline handler did not - it indexed LocalPlayer.PlayerInventory.InitSyncEnd
-		-- directly and would crash on a key press before the player existed.
+		-- I opens the item inventory ONLY. E opens the equipment window, which is a separate
+		-- root UIGroup (ui/EquipWindow.ui) registered by UIEquipWindow - that script binds its
+		-- own key, so E is deliberately absent here. Both used to point at this one id, which
+		-- is why the two keys opened the same window.
+		--
+		-- The guard suppresses the key until this player's inventory finished its initial sync,
+		-- and nil-checks LocalPlayer so a key press before the player exists cannot crash.
 		local guard = function()
 			local player = _UserService.LocalPlayer
 			if not isvalid(player) then return false end
@@ -23,9 +26,8 @@ script InventoryUILogic extends Logic
 		end
 
 		_UIManager:BindToggleKey(_UIWindowId.Inventory, KeyboardKey.I, guard)
-		_UIManager:BindToggleKey(_UIWindowId.Inventory, KeyboardKey.E, guard)
 
-		log("[InventoryUILogic] I/E bound to inventory toggle")
+		log("[InventoryUILogic] I bound to inventory toggle (E is owned by UIEquipWindow)")
 	end
 
 	@ExecSpace("ServerOnly")

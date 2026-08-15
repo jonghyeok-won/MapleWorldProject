@@ -1,0 +1,280 @@
+@Logic
+script StageFarmRateLogic extends Logic
+
+	-- "How much does one minute of farming this stage actually yield?" - single owner.
+	--
+	-- Counts the REAL spawn points placed on the stage's map instead of trusting a hand-written
+	-- number, so adding or removing monsters in the map immediately changes idle rewards with no
+	-- CSV edit. This is the input side of the offline-reward formula:
+	--
+	--     killsPerMinute = spawnPoints x (60 / RespawnDelay)
+	--     perMinute      = killsPerMinute x (that monster's MesoReward / ExpReward / drop chance)
+	--     granted        = perMinute x elapsedMinutes x (0.7 subscribed / 0.5 free) x permanent buffs
+	--
+	-- Each spawn point contributes its OWN RespawnDelay and rewards, so a map mixing fast and slow
+	-- monsters is summed correctly - nothing here assumes a uniform monster or a fixed count.
+	--
+	-- Spawn point == one entity carrying script.Monster. That equality is what makes counting
+	-- valid: script.Monster remembers its SpawnPos and respawns in place, and while it is alive no
+	-- respawn timer exists, so one entity really is one slot that refills every RespawnDelay.
+
+	-- Cached per-stage results, keyed by packed StageId. Empty until the first request.
+	property table RateCache = {}
+
+	property boolean IsBuilt = false
+
+	-- Sampled once per build so the log can show what the count was derived from.
+	property integer LastBuiltStageCount = 0
+
+	@ExecSpace("ServerOnly")
+	method void Rebuild()
+		-- Drops the cache so the next request recounts the maps. Call after spawning or
+		-- destroying monsters at runtime; static map placement does not need it.
+		self.RateCache = {}
+		self.IsBuilt = false
+		log("[StageFarmRate] cache cleared, will recount on next request")
+	end
+
+	@ExecSpace("ServerOnly")
+	method void EnsureBuilt()
+		-- Builds every stage's rate on first use.
+		--
+		-- Deliberately lazy rather than done in OnBeginPlay: a @Logic's OnBeginPlay is not
+		-- ordered against map entities finishing theirs, and counting too early would silently
+		-- report zero. Every real consumer (offline settlement at player load) runs long after
+		-- the world has booted, so the first request is always safe.
+		if self.IsBuilt then
+			return
+		end
+		self.IsBuilt = true
+
+		local stages = _StageDataLogic.TableData
+		if stages == nil then
+			log_error("[StageFarmRate] StageDataLogic has no TableData - is the dataset loaded?")
+			return
+		end
+
+		local count = 0
+		for stageId, _ in pairs(stages) do
+			self.RateCache[stageId] = self:BuildStage(stageId)
+			count = count + 1
+		end
+		self.LastBuiltStageCount = count
+		log(string.format("[StageFarmRate] built %d stage(s)", count))
+	end
+
+	@ExecSpace("ServerOnly")
+	method table BuildStage(integer stageId)
+		-- Counts one stage's map and returns its per-minute yield.
+		--
+		-- Returns a table (never nil) so callers never have to nil-check:
+		--   SpawnCount   how many qualifying spawn points were found
+		--   KillsPerMin  total kills per minute across those points
+		--   Meso / Exp   per-minute currency and experience
+		--   Items        { [itemId] = expected count per minute }
+		local rate = {
+			StageId = stageId,
+			SpawnCount = 0,
+			KillsPerMin = 0.0,
+			Meso = 0.0,
+			Exp = 0.0,
+			Items = {},
+		}
+
+		local data = _StageDataLogic:GetData(stageId)
+		if data == nil then
+			log_warning(string.format("[StageFarmRate] %s is not authored", _StageLogic:Format(stageId)))
+			return rate
+		end
+
+		if _Util:IsNilorEmptyString(data.MapId) then
+			-- A blank MapId is the NORMAL state for a stage that is authored as data now and
+			-- gets its map later. That case is not a problem, because the override columns carry
+			-- the designed yield until the map is attached - so it is logged, not warned.
+			--
+			-- Blank MapId AND no override is the real defect: the stage would silently pay
+			-- nothing with nothing to explain why.
+			if data.ExpPerHour > 0 or data.MesoPerHour > 0 then
+				log(string.format("[StageFarmRate] %s has no map yet - using the authored override",
+					_StageLogic:Format(stageId)))
+			else
+				log_warning(string.format("[StageFarmRate] %s has no MapId AND no override - yields 0",
+					_StageLogic:Format(stageId)))
+			end
+			return rate
+		end
+
+		local mapEntity = _EntityService:GetEntityByPath("/maps/" .. data.MapId)
+		if not isvalid(mapEntity) then
+			log_warning(string.format("[StageFarmRate] %s map '%s' not found - yields 0",
+				_StageLogic:Format(stageId), data.MapId))
+			return rate
+		end
+
+		local monsters = mapEntity:GetChildComponentsByTypeName("script.Monster", true)
+		if monsters == nil then
+			log_warning(string.format("[StageFarmRate] %s map '%s' has no monsters - yields 0",
+				_StageLogic:Format(stageId), data.MapId))
+			return rate
+		end
+
+		for _, comp in ipairs(monsters) do
+			---@type Monster
+			local m = comp
+			if self:IsFarmSource(m) then
+				local killsPerMin = 60.0 / m.RespawnDelay
+				rate.SpawnCount = rate.SpawnCount + 1
+				rate.KillsPerMin = rate.KillsPerMin + killsPerMin
+				rate.Meso = rate.Meso + killsPerMin * m.MesoReward
+				rate.Exp = rate.Exp + killsPerMin * m.ExpReward
+
+				if m.DropItemId > 0 and m.DropItemChance > 0 then
+					local expected = killsPerMin * (m.DropItemChance / 100.0) * m.DropItemCount
+					rate.Items[m.DropItemId] = (rate.Items[m.DropItemId] or 0.0) + expected
+				end
+			end
+		end
+
+		-- Stage difficulty scaling is authored per stage, not per placed monster, so a single map
+		-- can back several stages. The table lands in Phase 1 (StageMonsterDataSet); the seam is
+		-- here now so adding it later does not mean rewriting this Logic.
+		rate.Meso = self:ApplyStageScale(stageId, "Meso", rate.Meso)
+		rate.Exp = self:ApplyStageScale(stageId, "Exp", rate.Exp)
+
+		log(string.format("[StageFarmRate] %s map=%s spawns=%d killsPerMin=%.1f meso/min=%.1f exp/min=%.1f",
+			_StageLogic:Format(stageId), data.MapId, rate.SpawnCount, rate.KillsPerMin, rate.Meso, rate.Exp))
+
+		return rate
+	end
+
+	method boolean IsFarmSource(any monsterComponent)
+		-- Whether this monster is a REPEATING yield source that idle rewards may count.
+		--
+		-- Three exclusions, each of which would silently inflate idle rewards:
+		--   IsPracticeTarget  never dies (training dummy) - yields nothing, ever
+		--   IsBoss            killed once behind a gate - not a repeating source
+		--   RespawnOn = false destroyed on death - not a repeating source
+		---@type Monster
+		local m = monsterComponent
+		if not isvalid(m) then
+			return false
+		end
+		if m.IsPracticeTarget then
+			return false
+		end
+		if m.IsBoss then
+			return false
+		end
+		if not m.RespawnOn then
+			return false
+		end
+		if m.RespawnDelay <= 0 then
+			-- Would divide by zero and report an infinite kill rate.
+			log_warning(string.format("[StageFarmRate] %s has RespawnDelay <= 0 - skipped", m.Entity.Name))
+			return false
+		end
+		return true
+	end
+
+	method number ApplyStageScale(integer stageId, string kind, number value)
+		-- Per-stage difficulty multiplier on the counted yield.
+		--
+		-- This is what turns 4 authored maps into 100 distinct stages: every map holds the same
+		-- monsters, so the raw count is identical, and RewardScale decides what a kill there is
+		-- worth. Without it, farming 10-10 would pay exactly what 1-1 pays.
+		--
+		-- kind is "Meso" or "Exp". They share one scale today; splitting them later (meso
+		-- usually needs to outrun exp once enhancement sinks exist) means branching here only.
+		---@type StageData
+		local data = _StageDataLogic:GetData(stageId)
+		if data == nil then
+			return value
+		end
+		return value * data.RewardScale
+	end
+
+	@ExecSpace("ServerOnly")
+	method table GetPerMinuteRate(integer stageId)
+		-- Per-minute yield of a stage. Never nil - an unknown stage returns a zeroed table.
+		self:EnsureBuilt()
+		local cached = self.RateCache[stageId]
+		if cached ~= nil then
+			return cached
+		end
+		return { StageId = stageId, SpawnCount = 0, KillsPerMin = 0.0, Meso = 0.0, Exp = 0.0, Items = {} }
+	end
+
+	@ExecSpace("ServerOnly")
+	method number GetMesoPerMinute(integer stageId)
+		-- Convenience accessor for the offline settlement path.
+		return self:GetPerMinuteRate(stageId).Meso
+	end
+
+	@ExecSpace("ServerOnly")
+	method number GetExpPerMinute(integer stageId)
+		-- Convenience accessor for the offline settlement path.
+		return self:GetPerMinuteRate(stageId).Exp
+	end
+
+	@ExecSpace("ServerOnly")
+	method integer GetSpawnCount(integer stageId)
+		-- How many qualifying spawn points back this stage. 0 means the map has no farmable
+		-- monsters, which is why the stage yields nothing.
+		return self:GetPerMinuteRate(stageId).SpawnCount
+	end
+
+	@ExecSpace("ServerOnly")
+	method table GetEffectivePerMinute(integer stageId)
+		-- The number every consumer should read: counted-from-the-map, unless the stage pins a
+		-- manual value.
+		--
+		-- StageDataSet's ExpPerHour / MesoPerHour changed meaning here: they are no longer the
+		-- source of truth, only an OPTIONAL override. 0 - the normal case - means "derive it from
+		-- the monsters actually placed on the map", so rebalancing a map needs no CSV edit. A
+		-- positive value pins the stage to a hand-authored number, which is what a stage whose
+		-- map does not exist yet needs.
+		--
+		-- Two live owners for one number is exactly the failure this avoids: whichever branch
+		-- runs, one of them produced the value, and ExpSource / MesoSource records which.
+		local counted = self:GetPerMinuteRate(stageId)
+		---@type StageData
+		local data = _StageDataLogic:GetData(stageId)
+
+		local result = {
+			StageId = stageId,
+			SpawnCount = counted.SpawnCount,
+			Exp = counted.Exp,
+			Meso = counted.Meso,
+			ExpSource = "counted",
+			MesoSource = "counted",
+		}
+
+		if data ~= nil then
+			-- Per-kind, not all-or-nothing: pinning meso while letting EXP follow the map is a
+			-- legitimate authoring state, and a single "source" flag would hide it.
+			if data.ExpPerHour > 0 then
+				result.Exp = data.ExpPerHour / 60.0
+				result.ExpSource = "override"
+			end
+			if data.MesoPerHour > 0 then
+				result.Meso = data.MesoPerHour / 60.0
+				result.MesoSource = "override"
+			end
+		end
+
+		return result
+	end
+
+	@ExecSpace("ServerOnly")
+	method number GetEffectiveExpPerMinute(integer stageId)
+		-- Convenience accessor - override-aware.
+		return self:GetEffectivePerMinute(stageId).Exp
+	end
+
+	@ExecSpace("ServerOnly")
+	method number GetEffectiveMesoPerMinute(integer stageId)
+		-- Convenience accessor - override-aware.
+		return self:GetEffectivePerMinute(stageId).Meso
+	end
+
+end

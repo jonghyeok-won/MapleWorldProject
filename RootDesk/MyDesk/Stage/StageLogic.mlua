@@ -1,0 +1,86 @@
+@Logic
+script StageLogic extends Logic
+
+    -- How a stage is identified everywhere in the project.
+    --
+    -- Stages are authored as "chapter-sub" (1-1, 1-2, ... 2-1, ...) because the world grows by
+    -- adding sub-maps inside a big map. Carrying that around as two integers would mean every
+    -- table key, DB field, CSV column and comparison has to handle a pair.
+    --
+    -- Instead a stage is ONE packed integer:
+    --
+    --     StageId = Chapter * StageIdBase + Sub          1-1 -> 1001,  2-3 -> 2003
+    --
+    -- Why packing works here:
+    --   * ordering is preserved - a bigger StageId is always a later stage, so "highest stage
+    --     reached" is a plain math.max with no special cases
+    --   * it is a single table key (StageDataSet rows, reward tables, save data)
+    --   * it survives DB round-trips as one number
+    --
+    -- StageIdBase caps the sub-stages per chapter at 999. If a chapter ever needs more, raise
+    -- the base - but do it BEFORE release: every stored MaxStageId would otherwise decode to a
+    -- different stage.
+
+    property integer StageIdBase = 1000
+
+    method integer Pack(integer chapter, integer sub)
+        -- (1, 1) -> 1001. Returns 0 for nonsense input so a bad row cannot become stage "1".
+        if chapter == nil or sub == nil or chapter <= 0 or sub <= 0 then
+            return 0
+        end
+        if sub >= self.StageIdBase then
+            log_error(string.format("[Stage] sub-stage %d exceeds StageIdBase %d (chapter %d)",
+                sub, self.StageIdBase, chapter))
+            return 0
+        end
+
+        return chapter * self.StageIdBase + sub
+    end
+
+    method integer GetChapter(integer stageId)
+        if stageId == nil or stageId <= 0 then
+            return 0
+        end
+        return math.floor(stageId / self.StageIdBase)
+    end
+
+    method integer GetSub(integer stageId)
+        if stageId == nil or stageId <= 0 then
+            return 0
+        end
+        return stageId % self.StageIdBase
+    end
+
+    method string Format(integer stageId)
+        -- Display form: 1001 -> "1-1". Use this everywhere a stage is shown to a player so the
+        -- packed representation never leaks into UI text.
+        if stageId == nil or stageId <= 0 then
+            return "-"
+        end
+        return string.format("%d-%d", self:GetChapter(stageId), self:GetSub(stageId))
+    end
+
+    method integer Parse(string text)
+        -- "1-1" -> 1001. For CSV columns authored in the human form. 0 when unparsable.
+        if _Util:IsNilorEmptyString(text) then
+            return 0
+        end
+
+        local parts = _UtilLogic:Split(text, '-')
+        local chapter = math.tointeger(tonumber(parts[1]))
+        local sub = math.tointeger(tonumber(parts[2]))
+
+        return self:Pack(chapter, sub)
+    end
+
+    method integer Max(integer a, integer b)
+        -- "Highest stage reached" reduces to this because packing preserves order.
+        local left = a or 0
+        local right = b or 0
+        if left >= right then
+            return left
+        end
+        return right
+    end
+
+end
